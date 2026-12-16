@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>HSE Officer Gerardo 3D</title>
+  <link rel="manifest" href="./manifest.json" />
+  <meta name="theme-color" content="#6ec3f7" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js"
+      }
+    }
+  </script>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html,
+    body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #0b0524;
+      font-family: "Trebuchet MS", Arial, sans-serif;
+      color: #ffffff;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    #game {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+    }
+
+    #hud {
+      position: fixed;
+      top: 12px;
+      left: 12px;
+      right: 12px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      pointer-events: none;
+      z-index: 15;
+      font-weight: 900;
+      letter-spacing: 0.5px;
+      text-shadow: 0 2px 6px rgba(0, 0, 0, 0.75);
+    }
+
+    .hud-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 14px;
+      background: rgba(10, 15, 28, 0.58);
+      padding: 8px 14px;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      backdrop-filter: blur(6px);
+    }
+
+    #sound-toggle {
+      pointer-events: auto;
+      cursor: pointer;
+      background: rgba(20, 30, 48, 0.85);
+      color: #ffe083;
+      border: 1px solid rgba(255, 224, 131, 0.5);
+      border-radius: 10px;
+      padding: 8px 12px;
+      font-weight: 900;
+      font-size: 13px;
+    }
+
+    #sound-toggle:active {
+      transform: scale(0.96);
+    }
+
+    #overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(7, 11, 24, 0.76);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 30;
+      backdrop-filter: blur(4px);
+    }
+
+    #overlay.hidden {
+      display: none;
+    }
+
+    .card {
+      width: 100%;
+      max-width: 440px;
+      background: #131b31;
+      border: 2px solid rgba(255, 255, 255, 0.16);
+      border-radius: 18px;
+      padding: 24px;
+      text-align: center;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
+    }
+
+    #title {
+      font-size: 24px;
+      font-weight: 900;
+      color: #ffd166;
+      margin-bottom: 10px;
+    }
+
+    #message {
+      font-size: 14px;
+      line-height: 1.5;
+      color: #dbeafe;
+      margin-bottom: 20px;
+    }
+
+    #start {
+      width: 100%;
+      cursor: pointer;
+      background: #ff6a13;
+      color: #ffffff;
+      border: none;
+      border-radius: 12px;
+      padding: 13px 18px;
+      font-size: 15px;
+      font-weight: 900;
+      letter-spacing: 0.6px;
+    }
+
+    #start:active {
+      transform: scale(0.98);
+    }
+
+    #mobile-controls {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      padding: 0 18px;
+      pointer-events: none;
+      z-index: 20;
+    }
+
+    #mobile-controls .dpad,
+    #mobile-controls .actions {
+      display: flex;
+      gap: 12px;
+      pointer-events: auto;
+    }
+
+    #mobile-controls .control {
+      width: 64px;
+      height: 64px;
+      border-radius: 50%;
+      border: 2px solid rgba(255, 255, 255, 0.55);
+      background: rgba(15, 23, 42, 0.58);
+      color: #ffffff;
+      font-size: 20px;
+      font-weight: 900;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      touch-action: none;
+    }
+
+    #mobile-controls .control:active {
+      background: rgba(255, 209, 102, 0.8);
+      color: #111827;
+      transform: scale(0.94);
+    }
+
+    #mobile-controls .jump-btn {
+      width: 76px;
+      height: 76px;
+      font-size: 13px;
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+      #mobile-controls {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="game"></canvas>
+
+  <div id="hud">
+    <div class="hud-group">
+      <div>SCORE &nbsp;<span id="score">STG 1/6 · 000000</span></div>
+      <div>COINS &nbsp;<span id="coins">00</span></div>
+      <div>LIVES &nbsp;<span id="lives">x3</span></div>
+    </div>
+    <button id="sound-toggle" type="button">SFX: ON</button>
+  </div>
+
+  <div id="overlay">
+    <div class="card">
+      <div id="title">SUPER GERARDO</div>
+      <p id="message">LARO KA HANGGANG SA MAPANOT KA!</p>
+      <button id="start" type="button">START GAME</button>
+    </div>
+  </div>
+
+  <div id="mobile-controls" aria-label="Touch Controls">
+    <div class="dpad">
+      <button class="control" data-key="left" type="button">◀</button>
+      <button class="control" data-key="right" type="button">▶</button>
+    </div>
+    <div class="actions">
+      <button class="control" data-key="crouch" type="button">▼</button>
+      <button class="control jump-btn" data-key="jump" type="button">JUMP</button>
+    </div>
+  </div>
+
+  <script type="module" src="./game.js"></script>
+</body>
+</html>
