@@ -1977,7 +1977,7 @@ function endGame(won, customReason = null) {
       ? `Nalampasan ni HSE Officer Gerardo ang lahat ng 6 Levels! Final Score: ${String(finalScore).padStart(6, "0")}`
       : `${customReason ? customReason + " · " : ""}${stageName} · Score: ${String(finalScore).padStart(6, "0")} · Pumili ng stage o subukan ulit!`;
   }
-  if (startButton) startButton.textContent = won ? "MAGLARO ULIT" : "SUBUKAN ULIT";
+  if (startButton) startButton.textContent = won ? "LARO ULIT HANGGANG HINDI PANOT" : "PLAY AGAIN TANGA KA KASI";
   selectedStartStage = currentStageIndex;
   syncStageButtons();
   if (overlay) overlay.classList.remove("hidden");
@@ -2321,14 +2321,14 @@ function update(dt) {
 
     for (const cone of coneObstacles) {
       if (intersects(playerConeHitbox, cone)) {
-        handlePlayerOut("Nadapa sa Hazard Cone!", false);
+        handlePlayerOut("ULAGA KASI!", false);
         return;
       }
     }
   }
 
   if (player.y > height + 80) {
-    const fallMsg = stageCfg.theme === "lava" ? "Nahulog sa Lava!" : "Nahulog sa Bangin!";
+    const fallMsg = stageCfg.theme === "lava" ? "Nahulog si Tanga!" : "Nahulog sa maling tao!";
     handlePlayerOut(fallMsg, true);
     return;
   }
@@ -2361,7 +2361,7 @@ function update(dt) {
         updateHud(); sfx.stomp();
         burst(enemy.x + 21, enemy.y + 20, 0xa9e8b8);
       } else if (player.invulnTimer <= 0) {
-        handlePlayerOut("Na-tackle ng Kalaban!", false);
+        handlePlayerOut("ULAGA TALAGA!", false);
         return;
       }
     }
