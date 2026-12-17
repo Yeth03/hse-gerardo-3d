@@ -1,5 +1,162 @@
 import * as THREE from "three";
 
+// =========================================================================
+// SUPABASE LEADERBOARD CONFIG & HELPERS
+// =========================================================================
+const SUPABASE_URL = "https://xivvcboyeeubqqxrpqkp.supabase.co";
+const SUPABASE_API_KEY = "sb_publishable_cPVCZUDV-0kxC9P9LvTYcQ_6sgQXqon";
+
+async function saveScoreToSupabase(playerName, finalScore, stageNumber = 1) {
+ if (!SUPABASE_API_KEY || SUPABASE_API_KEY === "PASTE_YOUR_PUBLISHABLE_KEY_HERE")  {
+    console.warn("Supabase publishable key not set yet.");
+    return null;
+  }
+
+  const cleanName = String(playerName || "Gerardo").trim().slice(0, 30) || "Gerardo";
+  const cleanScore = Math.max(0, Math.floor(Number(finalScore) || 0));
+  const cleanStage = Math.max(1, Math.floor(Number(stageNumber) || 1));
+
+  try {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/scores`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "apikey": SUPABASE_API_KEY,
+        "Authorization": `Bearer ${SUPABASE_API_KEY}`,
+        "Prefer": "return=representation"
+      },
+      body: JSON.stringify({
+        player_name: cleanName,
+        score: cleanScore,
+        stage: cleanStage
+      })
+    });
+
+    if (!res.ok) {
+      const errorText = await res.text();
+      throw new Error(`HTTP ${res.status}: ${errorText}`);
+    }
+
+    return await res.json();
+  } catch (err) {
+    console.error("Failed to save score to Supabase:", err);
+    return null;
+  }
+}
+
+async function loadTopScoresFromSupabase(limit = 10) {
+  if (!SUPABASE_API_KEY || SUPABASE_API_KEY === "PASTE_YOUR_PUBLISHABLE_KEY_HERE") {
+    return [];
+  }
+
+  const safeLimit = Math.max(1, Math.min(50, Math.floor(Number(limit) || 10)));
+  const url = `${SUPABASE_URL}/rest/v1/scores?select=id,player_name,score,stage,created_at&order=score.desc,created_at.asc&limit=${safeLimit}`;
+
+  try {
+    const res = await fetch(url, {
+      method: "GET",
+      headers: {
+        "apikey": SUPABASE_API_KEY,
+        "Authorization": `Bearer ${SUPABASE_API_KEY}`
+      }
+    });
+
+    if (!res.ok) {
+      const errorText = await res.text();
+      throw new Error(`HTTP ${res.status}: ${errorText}`);
+    }
+
+    return await res.json();
+  } catch (err) {
+    console.error("Failed to load scores from Supabase:", err);
+    return [];
+  }
+}
+
+function getOrCreateLeaderboardElement() {
+  let listEl = document.getElementById("leaderboard-list");
+  if (!listEl && overlay) {
+    let box = document.getElementById("supabase-leaderboard-box");
+    if (!box) {
+      box = document.createElement("div");
+      box.id = "supabase-leaderboard-box";
+      box.style.marginTop = "14px";
+      box.style.padding = "10px 14px";
+      box.style.borderRadius = "10px";
+      box.style.background = "rgba(10, 16, 28, 0.72)";
+      box.style.color = "#f8fafc";
+      box.style.textAlign = "left";
+      box.style.maxWidth = "380px";
+      box.style.width = "100%";
+
+      const heading = document.createElement("div");
+      heading.textContent = "TOP SCORES (LEADERBOARD)";
+      heading.style.fontWeight = "800";
+      heading.style.fontSize = "13px";
+      heading.style.letterSpacing = "0.06em";
+      heading.style.marginBottom = "6px";
+      heading.style.color = "#facc15";
+
+      listEl = document.createElement("ol");
+      listEl.id = "leaderboard-list";
+      listEl.style.margin = "0";
+      listEl.style.paddingLeft = "20px";
+      listEl.style.fontSize = "13px";
+      listEl.style.lineHeight = "1.5";
+
+      box.appendChild(heading);
+      box.appendChild(listEl);
+
+      if (startButton && startButton.parentNode === overlay) {
+        overlay.insertBefore(box, startButton);
+      } else {
+        overlay.appendChild(box);
+      }
+    } else {
+      listEl = box.querySelector("#leaderboard-list");
+    }
+  }
+  return listEl;
+}
+
+function renderLeaderboard(rows) {
+  const listEl = getOrCreateLeaderboardElement();
+  if (!listEl) return;
+
+  if (!Array.isArray(rows) || rows.length === 0) {
+    listEl.innerHTML = "<li>Wala pang naitalang score.</li>";
+    return;
+  }
+
+  listEl.innerHTML = rows
+    .map(row => {
+      const safeName = String(row.player_name || "Gerardo")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;");
+      const safeScore = Number(row.score || 0).toLocaleString();
+      const safeStage = Number(row.stage || 1);
+      return `<li><strong>${safeName}</strong> — ${safeScore} pts <span style="opacity:0.75">(Stg ${safeStage})</span></li>`;
+    })
+    .join("");
+}
+
+async function syncGameOverLeaderboard(finalScore, stageNumber) {
+  const listEl = getOrCreateLeaderboardElement();
+  if (listEl) {
+    listEl.innerHTML = "<li>Naglo-load ng leaderboard...</li>";
+  }
+
+  const savedName = (window.localStorage && localStorage.getItem("gerardo_player_name")) || "Gerardo";
+  if (finalScore > 0) {
+    await saveScoreToSupabase(savedName, finalScore, stageNumber);
+  }
+  const topScores = await loadTopScoresFromSupabase(10);
+  renderLeaderboard(topScores);
+}
+
+// =========================================================================
+// MAIN GAME CODE
+// =========================================================================
 const canvas = document.querySelector("#game");
 const overlay = document.querySelector("#overlay");
 const title = document.querySelector("#title");
@@ -1800,6 +1957,9 @@ function startGame(targetStage = selectedStartStage) {
 
 function endGame(won, customReason = null) {
   if (state !== "play") return;
+  const finalScore = score;
+  const reachedStage = currentStageIndex + 1;
+
   state = won ? "win" : "lose";
   hairTimer = 0;
   hairStacks = 0;
@@ -1814,13 +1974,15 @@ function endGame(won, customReason = null) {
   if (message) {
     const stageName = STAGES[currentStageIndex].name;
     message.textContent = won
-      ? `IBANG KLASE SI BOSS P Nalampasan ang lahat ng 6 Levels! Final Score: ${String(score).padStart(6, "0")}`
-      : `${customReason ? customReason + " · " : ""}${stageName} · Score: ${String(score).padStart(6, "0")} · BONAK OUT AGAD!`;
+      ? `Nalampasan ni HSE Officer Gerardo ang lahat ng 6 Levels! Final Score: ${String(finalScore).padStart(6, "0")}`
+      : `${customReason ? customReason + " · " : ""}${stageName} · Score: ${String(finalScore).padStart(6, "0")} · Pumili ng stage o subukan ulit!`;
   }
-  if (startButton) startButton.textContent = won ? "PLAY AGAIN PANOT" : "PLAY AGAIN NOTPA";
+  if (startButton) startButton.textContent = won ? "MAGLARO ULIT" : "SUBUKAN ULIT";
   selectedStartStage = currentStageIndex;
   syncStageButtons();
   if (overlay) overlay.classList.remove("hidden");
+
+  syncGameOverLeaderboard(finalScore, reachedStage);
 }
 
 const stageSelectButtons = Array.from(document.querySelectorAll("#stage-select .stage-btn"));
@@ -2159,7 +2321,7 @@ function update(dt) {
 
     for (const cone of coneObstacles) {
       if (intersects(playerConeHitbox, cone)) {
-        handlePlayerOut("ULAGA KASI!", false);
+        handlePlayerOut("Nadapa sa Hazard Cone!", false);
         return;
       }
     }
