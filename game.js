@@ -1975,7 +1975,7 @@ function endGame(won, customReason = null) {
     const stageName = STAGES[currentStageIndex].name;
     message.textContent = won
       ? `Nalampasan ni HSE Officer Gerardo ang lahat ng 6 Levels! Final Score: ${String(finalScore).padStart(6, "0")}`
-      : `${customReason ? customReason + " · " : ""}${stageName} · Score: ${String(finalScore).padStart(6, "0")} · Pumili ng stage o subukan ulit!`;
+      : `${customReason ? customReason + " · " : ""}${stageName} · Score: ${String(finalScore).padStart(6, "0")} · MAG AUDIT KANA LANG!`;
   }
   if (startButton) startButton.textContent = won ? "LARO ULIT HANGGANG HINDI PANOT" : "PLAY AGAIN TANGA KA KASI";
   selectedStartStage = currentStageIndex;
