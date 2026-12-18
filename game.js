@@ -1968,6 +1968,7 @@ function startGame(targetStage = selectedStartStage) {
   selectedStartStage = targetStage;
   syncStageButtons();
   reset(targetStage);
+  window.gerardoUpdate.resetTrollLayer();
   state = "play";
   startBgm();
   if (overlay) overlay.classList.add("hidden");
@@ -1976,6 +1977,7 @@ function startGame(targetStage = selectedStartStage) {
 
 function endGame(won, customReason = null) {
   if (state !== "play") return;
+  window.gerardoUpdate.resetTrollLayer();
   const finalScore = score;
   const reachedStage = currentStageIndex + 1;
 
@@ -2125,6 +2127,23 @@ function update(dt) {
   popCoins = popCoins.filter(pc => pc.life > 0);
 
   if (state !== "play") return;
+
+  window.gerardoUpdate.tickTrollLayer({
+    state,
+    currentStageIndex,
+    player,
+    platforms,
+    enemies,
+    coneObstacles,
+    keys,
+    dt,
+    toX,
+    toY,
+    groundY,
+    flagMesh,
+    scene,
+    THREE
+  });
 
   const stageCfg = STAGES[currentStageIndex];
 
