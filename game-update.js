@@ -1,5 +1,5 @@
 // =========================================================================
-// game-update.js — HSE Officer Gerardo 3D (Supabase + Hooks + Troll Layer)
+// game-update.js — HSE Officer Gerardo 3D (Level Devil Troll + Supabase)
 // =========================================================================
 (() => {
   const DEFAULT_PLAYER_NAME = "yeth awayan";
@@ -51,11 +51,7 @@
   }
 
   async function saveScoreToSupabase(playerName, finalScore, stageNumber = 1, won = false) {
-    if (!hasSupabaseConfig()) {
-      console.warn("[game-update.js] Supabase publishable key not set yet.");
-      return null;
-    }
-
+    if (!hasSupabaseConfig()) return null;
     const cleanName = sanitizeName(playerName);
     const cleanScore = Math.max(0, Math.floor(Number(finalScore) || 0));
     const cleanStage = Math.max(1, Math.floor(Number(stageNumber) || 1));
@@ -76,15 +72,10 @@
           won: Boolean(won)
         })
       });
-
-      if (!res.ok) {
-        const errorText = await res.text().catch(() => "");
-        throw new Error(`HTTP ${res.status}: ${errorText}`);
-      }
-
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
       return await res.json().catch(() => null);
     } catch (err) {
-      console.error("[game-update.js] Failed to save score to Supabase:", err);
+      console.error("[game-update.js] Save failed:", err);
       return null;
     }
   }
@@ -96,24 +87,17 @@
       `${SUPABASE_URL}/rest/v1/${SUPABASE_TABLE}` +
       `?select=id,player_name,score,stage,created_at` +
       `&order=score.desc,created_at.asc&limit=${safeLimit}`;
-
     try {
       const res = await fetch(url, {
-        method: "GET",
         headers: {
           apikey: SUPABASE_API_KEY,
           Authorization: `Bearer ${SUPABASE_API_KEY}`
         }
       });
-
-      if (!res.ok) {
-        const errorText = await res.text().catch(() => "");
-        throw new Error(`HTTP ${res.status}: ${errorText}`);
-      }
-
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
       return (await res.json().catch(() => [])) || [];
     } catch (err) {
-      console.error("[game-update.js] Failed to load scores from Supabase:", err);
+      console.error("[game-update.js] Load failed:", err);
       return [];
     }
   }
@@ -163,12 +147,10 @@
   function renderLeaderboard(rows) {
     const listEl = getOrCreateLeaderboardElement();
     if (!listEl) return;
-
     if (!Array.isArray(rows) || rows.length === 0) {
       listEl.innerHTML = "<li>Wala pang naitalang score.</li>";
       return;
     }
-
     listEl.innerHTML = rows
       .map(row => {
         const safeName = escapeHtml(row.player_name || DEFAULT_PLAYER_NAME);
@@ -184,10 +166,7 @@
 
   async function syncGameOverLeaderboard(finalScore, stageNumber = 1, won = false) {
     const listEl = getOrCreateLeaderboardElement();
-    if (listEl) {
-      listEl.innerHTML = "<li>Naglo-load ng leaderboard...</li>";
-    }
-
+    if (listEl) listEl.innerHTML = "<li>Naglo-load ng leaderboard...</li>";
     const activeName = getActivePlayerName();
     if (Number(finalScore) > 0) {
       await saveScoreToSupabase(activeName, finalScore, stageNumber, won);
@@ -196,48 +175,239 @@
     renderLeaderboard(topScores);
   }
 
-  function showTrollToast(msg) {
+  function showTrollToast(msg, color = "#ef4444") {
     let toast = document.getElementById("gerardo-troll-toast");
     if (!toast) {
       toast = document.createElement("div");
       toast.id = "gerardo-troll-toast";
       toast.style.cssText =
         "position:fixed;top:68px;left:50%;transform:translateX(-50%);z-index:25;" +
-        "background:rgba(239,68,68,0.92);color:#fff;font-weight:900;font-size:12px;" +
-        "padding:6px 14px;border-radius:999px;pointer-events:none;opacity:0;transition:opacity 0.25s ease;";
+        "color:#fff;font-weight:900;font-size:12px;padding:6px 14px;" +
+        "border-radius:999px;pointer-events:none;opacity:0;transition:opacity 0.2s ease;" +
+        "box-shadow:0 8px 24px rgba(0,0,0,0.45);";
       document.body.appendChild(toast);
     }
+    toast.style.background = color;
     toast.textContent = msg;
     toast.style.opacity = "1";
     clearTimeout(toast._timer);
     toast._timer = setTimeout(() => {
       toast.style.opacity = "0";
-    }, 1500);
+    }, 1450);
   }
 
-  const trollState = {
-    triggeredCones: new Set()
+  // =======================================================================
+  // LEVEL DEVIL TROLL MECHANICS
+  // =======================================================================
+  const troll = {
+    stageKey: "",
+    platformStates: new WeakMap(),
+    coneStates: new WeakMap(),
+    reverseZones: [
+      { x: 1180, w: 260, duration: 240, label: "REVERSE CONTROLS! (Kaliwa = Kanan)" },
+      { x: 2450, w: 280, duration: 270, label: "BALIW NA AUDIT: Baligtad ang controls!" }
+    ],
+    triggeredReverse: new Set(),
+    reverseFrames: 0,
+    flagDodged: false,
+    savedKeys: null
   };
 
-  function tickTrollLayer(gameRef) {
-    if (!gameRef || gameRef.state !== "play") return;
-    const p = gameRef.player;
-    const cones = gameRef.coneObstacles;
-    if (!p || !Array.isArray(cones)) return;
+  function resetTrollLayer() {
+    troll.stageKey = "";
+    troll.platformStates = new WeakMap();
+    troll.coneStates = new WeakMap();
+    troll.triggeredReverse.clear();
+    troll.reverseFrames = 0;
+    troll.flagDodged = false;
+    restoreReversedKeys();
+  }
 
-    cones.forEach((cone, idx) => {
-      if (!cone || !cone.mesh) return;
-      const dist = Math.abs((p.x + p.w * 0.5) - (cone.x + cone.w * 0.5));
-      const key = `${gameRef.currentStageIndex}:${idx}`;
-      if (dist < 130 && !trollState.triggeredCones.has(key)) {
-        trollState.triggeredCones.add(key);
-        cone.mesh.rotation.z = 0.16;
-        showTrollToast("AUDIT ALERT: Gumagalaw ang hazard cone!");
-        setTimeout(() => {
-          if (cone && cone.mesh) cone.mesh.rotation.z = 0;
-        }, 650);
+  function restoreReversedKeys() {
+    if (!troll.savedKeys) return;
+    const keys = troll.savedKeys;
+    if (keys._trollReversed) {
+      const tmpL = Boolean(keys.ArrowLeft);
+      keys.ArrowLeft = Boolean(keys.ArrowRight);
+      keys.ArrowRight = tmpL;
+
+      const tmpA = Boolean(keys.KeyA);
+      keys.KeyA = Boolean(keys.KeyD);
+      keys.KeyD = tmpA;
+
+      const tmpTouchL = Boolean(keys.left);
+      keys.left = Boolean(keys.right);
+      keys.right = tmpTouchL;
+      keys._trollReversed = false;
+    }
+    troll.savedKeys = null;
+  }
+
+  function applyReverseControls(keys, active, dt) {
+    if (!keys) return;
+    troll.savedKeys = keys;
+
+    if (active && !keys._trollReversed) {
+      const tmpL = Boolean(keys.ArrowLeft);
+      keys.ArrowLeft = Boolean(keys.ArrowRight);
+      keys.ArrowRight = tmpL;
+
+      const tmpA = Boolean(keys.KeyA);
+      keys.KeyA = Boolean(keys.KeyD);
+      keys.KeyD = tmpA;
+
+      const tmpTouchL = Boolean(keys.left);
+      keys.left = Boolean(keys.right);
+      keys.right = tmpTouchL;
+      keys._trollReversed = true;
+    } else if (!active && keys._trollReversed) {
+      restoreReversedKeys();
+    }
+
+    if (active) {
+      troll.reverseFrames = Math.max(0, troll.reverseFrames - dt);
+      if (troll.reverseFrames <= 0) {
+        restoreReversedKeys();
+        showTrollToast("Normal na ulit ang controls.", "#16a34a");
       }
-    });
+    }
+  }
+
+  function tickTrollLayer(gameRef) {
+    if (!gameRef || gameRef.state !== "play") {
+      restoreReversedKeys();
+      return;
+    }
+
+    const { currentStageIndex = 0, player, platforms, coneObstacles, keys, dt = 1, toX, toY, groundY, flagMesh } = gameRef;
+    if (!player) return;
+
+    const currentStageKey = String(currentStageIndex);
+    if (troll.stageKey !== currentStageKey) {
+      troll.stageKey = currentStageKey;
+      troll.triggeredReverse.clear();
+      troll.reverseFrames = 0;
+      troll.flagDodged = false;
+      restoreReversedKeys();
+    }
+
+    const pCenterX = player.x + player.w * 0.5;
+    const pBottom = player.y + player.h;
+
+    // 1. CRUMBLING / FALLING PLATFORMS (Level Devil style)
+    if (Array.isArray(platforms) && typeof toX === "function" && typeof toY === "function") {
+      platforms.forEach((p, idx) => {
+        if (!p || !p.mesh || p.y === groundY) return;
+        // Huwag galawin ang bawat 2nd platform para may safe route pa rin
+        if (idx % 2 === 0 && currentStageIndex < 2) return;
+
+        let st = troll.platformStates.get(p);
+        if (!st) {
+          st = {
+            state: "idle", // idle | shaking | falling | cooldown
+            timer: 0,
+            origY: p.baseY ?? p.y,
+            fallOffset: 0
+          };
+          troll.platformStates.set(p, st);
+        }
+
+        const standingOn =
+          player.onGround &&
+          pCenterX >= p.x - 6 &&
+          pCenterX <= p.x + p.w + 6 &&
+          Math.abs(pBottom - p.y) <= 14;
+
+        if (st.state === "idle" && standingOn) {
+          st.state = "shaking";
+          st.timer = 26; // ~0.43s warning bago bumagsak
+          showTrollToast("CRUMBLE! Huwag kang tumambay dyan!", "#f59e0b");
+        } else if (st.state === "shaking") {
+          st.timer -= dt;
+          const jitter = Math.sin(performance.now() * 0.08) * 0.08;
+          p.mesh.position.x = toX(p.x + p.w * 0.5) + jitter;
+          if (st.timer <= 0) {
+            st.state = "falling";
+            st.timer = 75;
+            st.fallOffset = 0;
+          }
+        } else if (st.state === "falling") {
+          st.fallOffset += (6.5 + currentStageIndex * 0.9) * dt;
+          p.y = st.origY + st.fallOffset;
+          p.mesh.position.set(toX(p.x + p.w * 0.5), toY(p.y + p.h * 0.5), 0);
+          st.timer -= dt;
+          if (st.timer <= 0) {
+            st.state = "cooldown";
+            st.timer = 130;
+            p.mesh.visible = false;
+            p.y = 9999; // tanggal muna sa collision
+          }
+        } else if (st.state === "cooldown") {
+          st.timer -= dt;
+          if (st.timer <= 0) {
+            st.state = "idle";
+            st.fallOffset = 0;
+            p.y = st.origY;
+            p.mesh.visible = true;
+            p.mesh.position.set(toX(p.x + p.w * 0.5), toY(p.y + p.h * 0.5), 0);
+          }
+        }
+      });
+    }
+
+    // 2. LUNGING / BAITING HAZARD CONES
+    if (Array.isArray(coneObstacles) && typeof toX === "function") {
+      coneObstacles.forEach((cone, idx) => {
+        if (!cone || !cone.mesh) return;
+        let st = troll.coneStates.get(cone);
+        if (!st) {
+          st = { baseX: cone.x, triggered: false, lungeFrames: 0, dir: -1 };
+          troll.coneStates.set(cone, st);
+        }
+        const dist = Math.abs(pCenterX - (cone.x + cone.w * 0.5));
+        if (!st.triggered && dist < 145 && idx % 2 === 0) {
+          st.triggered = true;
+          st.lungeFrames = 22;
+          st.dir = pCenterX < cone.x ? -1 : 1;
+          cone.mesh.rotation.z = -st.dir * 0.35;
+          showTrollToast("BAIT CONE! Umiwas ka!");
+        }
+        if (st.lungeFrames > 0) {
+          const step = st.dir * (3.1 + currentStageIndex * 0.35) * dt;
+          cone.x += step;
+          cone.mesh.position.x = toX(cone.x + cone.w * 0.5);
+          st.lungeFrames -= dt;
+          if (st.lungeFrames <= 0) {
+            cone.mesh.rotation.z = 0;
+          }
+        }
+      });
+    }
+
+    // 3. REVERSE CONTROLS ZONES
+    if (keys) {
+      for (let i = 0; i < troll.reverseZones.length; i++) {
+        const z = troll.reverseZones[i];
+        const key = `${currentStageIndex}:${i}`;
+        if (
+          !troll.triggeredReverse.has(key) &&
+          pCenterX >= z.x &&
+          pCenterX <= z.x + z.w
+        ) {
+          troll.triggeredReverse.add(key);
+          troll.reverseFrames = z.duration;
+          showTrollToast(z.label, "#dc2626");
+        }
+      }
+      applyReverseControls(keys, troll.reverseFrames > 0, dt);
+    }
+
+    // 4. MOVING / DODGING FLAG BAIT SA DULO
+    if (flagMesh && !troll.flagDodged && player.x > 3680) {
+      troll.flagDodged = true;
+      flagMesh.position.y += 1.6;
+      showTrollToast("NICE TRY! Tumaas ang flag!", "#9333ea");
+    }
   }
 
   function ensurePlayerNameInput() {
@@ -276,9 +446,8 @@
   window.gerardoUpdate = {
     tickTrollLayer,
     showTrollToast,
-    resetTrollLayer() {
-      trollState.triggeredCones.clear();
-    }
+    resetTrollLayer,
+    restoreReversedKeys
   };
 
   window.gerardoGame = Object.assign(window.gerardoGame || {}, {
