@@ -177,6 +177,8 @@ async function requestLandscapeLock() {
   }
 }
 
+requestLandscapeLock();
+
 const renderer = new THREE.WebGLRenderer({
   canvas,
   antialias: true,
