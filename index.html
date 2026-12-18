@@ -122,7 +122,49 @@
       font-size: 14px;
       line-height: 1.5;
       color: #dbeafe;
-      margin-bottom: 20px;
+      margin-bottom: 14px;
+    }
+
+    #stage-select {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .stage-btn {
+      cursor: pointer;
+      background: rgba(30, 41, 59, 0.9);
+      color: #e2e8f0;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: 10px;
+      padding: 8px 6px;
+      font-size: 12px;
+      font-weight: 800;
+    }
+
+    .stage-btn.active {
+      background: #facc15;
+      color: #0f172a;
+      border-color: #fef08a;
+    }
+
+    #gerardo-player-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      margin: 0 0 12px;
+    }
+
+    #gerardo-player-name {
+      flex: 1;
+      padding: 9px 12px;
+      border-radius: 10px;
+      border: 1px solid rgba(250, 204, 21, 0.5);
+      background: rgba(15, 23, 42, 0.9);
+      color: #f8fafc;
+      font-size: 13px;
+      outline: none;
     }
 
     #start {
@@ -212,6 +254,25 @@
     <div class="card">
       <div id="title">SUPER GERARDO</div>
       <p id="message">LARO KA HANGGANG SA MAPANOT KA!</p>
+
+      <div id="stage-select" aria-label="Stage Select">
+        <button class="stage-btn active" data-stage="0" type="button">1 · Hills</button>
+        <button class="stage-btn" data-stage="1" type="button">2 · Canyon</button>
+        <button class="stage-btn" data-stage="2" type="button">3 · Cyber</button>
+        <button class="stage-btn" data-stage="3" type="button">4 · Lava</button>
+        <button class="stage-btn" data-stage="4" type="button">5 · Cosmic</button>
+        <button class="stage-btn" data-stage="5" type="button">6 · Fortress</button>
+      </div>
+
+      <div id="gerardo-player-row">
+        <input
+          id="gerardo-player-name"
+          type="text"
+          maxlength="30"
+          placeholder="Pangalan sa Leaderboard (default: yeth awayan)"
+        />
+      </div>
+
       <button id="start" type="button">START GAME</button>
     </div>
   </div>
@@ -227,6 +288,7 @@
     </div>
   </div>
 
+  <script src="./game-update.js"></script>
   <script type="module" src="./game.js"></script>
 </body>
 </html>
