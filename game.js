@@ -2436,6 +2436,15 @@ function intersects(a, b) {
   return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
 }
 
+function getCameraViewWidth() {
+  const distance = Math.hypot(camera3D.position.z, 3);
+  const verticalFov = THREE.MathUtils.degToRad(camera3D.fov);
+  return Math.min(
+    worldWidth,
+    (2 * distance * Math.tan(verticalFov / 2) * camera3D.aspect) / SCALE
+  );
+}
+
 function update(dt) {
   animTime += dt;
 
@@ -2775,8 +2784,13 @@ function update(dt) {
     return true;
   });
 
-  const target = Math.max(0, Math.min(worldWidth - 1280, player.x + player.w / 2 - 640));
-  camera += (target - camera) * Math.min(1, 0.18 * dt);
+  const cameraViewWidth = getCameraViewWidth();
+  const cameraOffset = cameraViewWidth / 2;
+  const target = Math.max(
+    0,
+    Math.min(worldWidth - cameraViewWidth, player.x + player.w / 2 - cameraOffset)
+  );
+  camera += (target - camera) * Math.min(1, 0.28 * dt);
 
   if (player.x > worldWidth - 120) {
     score += 500;
@@ -2789,8 +2803,7 @@ function updateHero3D(dt) {
   const footY = toY(player.y + player.h);
 
   heroRig.root.position.set(worldX, footY, 0);
-  const blinkHide = player.invulnTimer > 0 && Math.floor(animTime * 0.6) % 2 === 0;
-  heroRig.root.visible = !blinkHide;
+  heroRig.root.visible = true;
 
   const smoothScale = heroRig.root.scale.x + (targetHeroScale - heroRig.root.scale.x) * Math.min(1, 0.16 * dt);
   heroRig.root.scale.setScalar(smoothScale);
@@ -2917,7 +2930,8 @@ function updateHero3D(dt) {
   const shakeX = Math.sin(animTime * 1.9) * shakeDecay;
   const shakeY = Math.cos(animTime * 2.4) * shakeDecay * 0.85;
 
-  const camX = toX(camera + 560);
+  const cameraOffset = getCameraViewWidth() / 2;
+  const camX = toX(camera + cameraOffset);
   const desiredCamY = Math.max(7.6, Math.min(12.5, footY + 3.4));
   const currentCamY = camera3D.position.y;
   const camY = currentCamY + (desiredCamY - currentCamY) * Math.min(1, 0.14 * dt);
