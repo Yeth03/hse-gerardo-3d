@@ -128,34 +128,6 @@
       margin-bottom: 14px;
     }
 
-    #stage-select {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 8px;
-      margin-bottom: 12px;
-      max-height: min(30vh, 220px);
-      overflow-y: auto;
-      overscroll-behavior: contain;
-    }
-
-    .stage-btn {
-      cursor: pointer;
-      min-height: 34px;
-      background: rgba(30, 41, 59, 0.9);
-      color: #e2e8f0;
-      border: 1px solid rgba(255, 255, 255, 0.18);
-      border-radius: 10px;
-      padding: 8px 6px;
-      font-size: 12px;
-      font-weight: 800;
-    }
-
-    .stage-btn.active {
-      background: #facc15;
-      color: #0f172a;
-      border-color: #fef08a;
-    }
-
     #gerardo-player-row {
       display: flex;
       gap: 8px;
@@ -371,20 +343,6 @@
     <div class="card">
       <div id="title">SUPER GERARDO</div>
       <p id="message">LARO KA HANGGANG SA MAPANOT KA!</p>
-
-      <div id="stage-select" aria-label="Stage Select">
-        <button class="stage-btn active" data-stage="0" type="button">1 · Hills</button>
-        <button class="stage-btn" data-stage="1" type="button">2 · Canyon</button>
-        <button class="stage-btn" data-stage="2" type="button">3 · Cyber</button>
-        <button class="stage-btn" data-stage="3" type="button">4 · Lava</button>
-        <button class="stage-btn" data-stage="4" type="button">5 · Cosmic</button>
-        <button class="stage-btn" data-stage="5" type="button">6 · Fortress</button>
-        <button class="stage-btn" data-stage="6" type="button">7 · Jungle</button>
-        <button class="stage-btn" data-stage="7" type="button">8 · Frozen</button>
-        <button class="stage-btn" data-stage="8" type="button">9 · Abyss</button>
-        <button class="stage-btn" data-stage="9" type="button">10 · Sky</button>
-        <button class="stage-btn" data-stage="10" type="button">11 · Dragon</button>
-      </div>
 
       <div id="gerardo-player-row">
         <input

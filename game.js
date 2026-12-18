@@ -2303,7 +2303,6 @@ function startGame(targetStage = selectedStartStage) {
   requestLandscapeLock();
   ensureAudio();
   selectedStartStage = targetStage;
-  syncStageButtons();
   reset(targetStage);
   window.gerardoUpdate.resetTrollLayer();
   state = "play";
@@ -2333,7 +2332,7 @@ function endGame(won, customReason = null) {
   stopBgm();
   if (won) sfx.win();
   else sfx.lose();
-  if (title) title.textContent = won ? "PANALO LAHAT NG 6 LEVELS!" : "GAME OVER";
+  if (title) title.textContent = won ? `PANALO LAHAT NG ${STAGES.length} LEVELS!` : "GAME OVER";
   if (message) {
     const stageName = STAGES[currentStageIndex].name;
     message.textContent = won
@@ -2342,36 +2341,10 @@ function endGame(won, customReason = null) {
   }
   if (startButton) startButton.textContent = won ? "LARO ULIT HANGGANG HINDI PANOT" : "PLAY AGAIN TANGA KA KASI";
   selectedStartStage = currentStageIndex;
-  syncStageButtons();
   if (overlay) overlay.classList.remove("hidden");
 
   syncGameOverLeaderboard(finalScore, reachedStage);
 }
-
-const stageSelectButtons = Array.from(document.querySelectorAll("#stage-select .stage-btn"));
-
-function syncStageButtons() {
-  stageSelectButtons.forEach((btn, idx) => {
-    const stageIdx = Number(btn.dataset.stage ?? idx);
-    const active = stageIdx === selectedStartStage;
-    btn.setAttribute("aria-pressed", String(active));
-    btn.classList.toggle("active", active);
-  });
-}
-
-function createStageSelectUI() {
-  stageSelectButtons.forEach((btn, idx) => {
-    const stageIdx = Number(btn.dataset.stage ?? idx);
-    btn.addEventListener("click", () => {
-      selectedStartStage = stageIdx;
-      syncStageButtons();
-      startGame(stageIdx);
-    });
-  });
-  syncStageButtons();
-}
-
-createStageSelectUI();
 
 if (startButton) {
   startButton.addEventListener("click", () => {
