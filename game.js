@@ -2425,7 +2425,7 @@ function update(dt) {
     return true;
   });
 
-  const target = Math.max(0, Math.min(worldWidth - 1280, player.x - 430));
+  const target = Math.max(0, Math.min(worldWidth - 1280, player.x + player.w / 2 - 640));
   camera += (target - camera) * Math.min(1, 0.18 * dt);
 
   if (player.x > worldWidth - 120) {

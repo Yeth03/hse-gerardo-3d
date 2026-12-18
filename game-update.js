@@ -175,27 +175,6 @@
     renderLeaderboard(topScores);
   }
 
-  function showTrollToast(msg, color = "#ef4444") {
-    let toast = document.getElementById("gerardo-troll-toast");
-    if (!toast) {
-      toast = document.createElement("div");
-      toast.id = "gerardo-troll-toast";
-      toast.style.cssText =
-        "position:fixed;top:68px;left:50%;transform:translateX(-50%);z-index:40;" +
-        "color:#fff;font-weight:900;font-size:12px;padding:7px 16px;" +
-        "border-radius:999px;pointer-events:none;opacity:0;transition:opacity 0.16s ease;" +
-        "box-shadow:0 10px 28px rgba(0,0,0,0.55);letter-spacing:0.4px;";
-      document.body.appendChild(toast);
-    }
-    toast.style.background = color;
-    toast.textContent = msg;
-    toast.style.opacity = "1";
-    clearTimeout(toast._timer);
-    toast._timer = setTimeout(() => {
-      toast.style.opacity = "0";
-    }, 1500);
-  }
-
   function screenShake(intensity = 10, ms = 260) {
     const canvas = document.getElementById("game");
     if (!canvas) return;
@@ -404,7 +383,6 @@
       chaos.reverseFrames = Math.max(0, chaos.reverseFrames - dt);
       if (chaos.reverseFrames <= 0) {
         restoreReversedKeys();
-        showTrollToast("Normal na ulit ang controls.", "#16a34a");
       }
     }
   }
@@ -435,7 +413,6 @@
       active: true
     });
     screenShake(8, 200);
-    showTrollToast("HEADS UP! May bumabagsak na AUDIT BLOCK!", "#dc2626");
   }
 
   function tickTrollLayer(gameRef) {
@@ -508,7 +485,6 @@
           st.state = "shaking";
           st.timer = 14; // mabilis na babagsak para Level Devil feels
           screenShake(5, 160);
-          showTrollToast("TRAP FLOOR! Huwag tumambay!", "#f59e0b");
         } else if (st.state === "shaking") {
           st.timer -= dt;
           p.mesh.position.x = toX(p.x + p.w * 0.5) + Math.sin(performance.now() * 0.12) * 0.14;
@@ -566,7 +542,6 @@
       if (hitX && hitY && typeof player.vy === "number") {
         player.vy = -12;
         screenShake(14, 300);
-        showTrollToast("BONK! Na-audit ka ng ceiling block!", "#991b1b");
         if (scene) scene.remove(b.mesh);
         chaos.ceilingBlocks.splice(i, 1);
         continue;
@@ -594,7 +569,6 @@
           st.dir = pCenterX < cone.x ? -1 : 1;
           cone.mesh.rotation.z = -st.dir * 0.45;
           screenShake(6, 150);
-          showTrollToast("AMBUSH CONE! Sumugod!");
         }
         if (st.lungeFrames > 0) {
           const step = st.dir * (4.2 + currentStageIndex * 0.4) * dt;
@@ -615,7 +589,6 @@
           chaos.triggeredReverse.add(key);
           chaos.reverseFrames = z.duration;
           screenShake(9, 220);
-          showTrollToast(z.label, "#dc2626");
         }
       }
       applyReverseControls(keys, chaos.reverseFrames > 0, dt);
@@ -627,7 +600,6 @@
       flagMesh.position.x += 2.2;
       flagMesh.position.y += chaos.flagDodges % 2 === 1 ? 1.8 : -1.2;
       screenShake(7, 180);
-      showTrollToast(`FAKE FLAG #${chaos.flagDodges}! Hinahabol ka ng finish line!`, "#9333ea");
     }
   }
 
@@ -666,7 +638,6 @@
 
   window.gerardoUpdate = {
     tickTrollLayer,
-    showTrollToast,
     resetTrollLayer,
     restoreReversedKeys,
     upgradeEnemiesToHorror,
