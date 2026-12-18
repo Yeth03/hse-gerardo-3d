@@ -232,6 +232,17 @@
       transform: scale(0.94);
     }
 
+    #mobile-controls .throw-btn {
+      width: 62px;
+      height: 62px;
+      font-size: 10px;
+      background: rgba(202, 138, 4, 0.78);
+    }
+
+    #mobile-controls .throw-btn[hidden] {
+      display: none;
+    }
+
     #mobile-controls .jump-btn {
       width: 76px;
       height: 76px;
@@ -259,6 +270,7 @@
       <div>SCORE &nbsp;<span id="score">STG 1/11 · 000000</span></div>
       <div>COINS &nbsp;<span id="coins">00</span></div>
       <div>LIVES &nbsp;<span id="lives">x3</span></div>
+      <div>TAPE &nbsp;<span id="tape-status">0/2</span></div>
     </div>
     <button id="sound-toggle" type="button">SFX: ON</button>
   </div>
@@ -303,6 +315,7 @@
     <div class="actions">
       <button class="control" data-key="crouch" type="button">▼</button>
       <button class="control jump-btn" data-key="jump" type="button">JUMP</button>
+      <button id="throw-tape" class="control throw-btn" data-key="throw" type="button" hidden>THROW</button>
     </div>
   </div>
 

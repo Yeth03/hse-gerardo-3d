@@ -166,6 +166,8 @@ const scoreLabel = document.querySelector("#score");
 const coinLabel = document.querySelector("#coins");
 const livesLabel = document.querySelector("#lives");
 const soundToggle = document.querySelector("#sound-toggle");
+const tapeStatusLabel = document.querySelector("#tape-status");
+const tapeButton = document.querySelector("#throw-tape");
 
 async function requestLandscapeLock() {
   try {
@@ -892,7 +894,22 @@ const SCALE_PER_STACK = 0.08;
 
 let hairStacks = 0;
 let hairPowerUpCycleCount = 0;
+let powerUpsCollected = 0;
+let tapeUnlocked = false;
+let tapeCooldown = 0;
+let tapeProjectiles = [];
 let targetHeroScale = BASE_SHORT_SCALE;
+
+const tapeProjectileMaterial = new THREE.MeshStandardMaterial({
+  color: 0xfacc15,
+  roughness: 0.65
+});
+const tapeStripeMaterial = new THREE.MeshStandardMaterial({
+  color: 0x17191a,
+  roughness: 0.8
+});
+const tapeProjectileGeo = new THREE.BoxGeometry(1.45, 0.3, 0.06);
+const tapeStripeGeo = new THREE.BoxGeometry(0.11, 0.34, 0.07);
 
 function applyPowerUpGrowth(stacks) {
   const clamped = Math.max(0, Math.min(stacks, MAX_HAIR_GROWTH_STACKS));
@@ -1853,6 +1870,7 @@ function clearDynamicLevel() {
 function loadStage(stageIndex) {
   currentStageIndex = Math.max(0, Math.min(STAGES.length - 1, stageIndex));
   const cfg = STAGES[currentStageIndex];
+  clearTapeProjectiles();
 
   scene.background.setHex(cfg.sky);
   scene.fog.color.setHex(cfg.fog);
@@ -2053,6 +2071,100 @@ function spawnDustPuff(x, y, count = 6, spreadVx = 0.14) {
   }
 }
 
+function createTapeProjectileMesh() {
+  const group = new THREE.Group();
+  const tape = new THREE.Mesh(tapeProjectileGeo, tapeProjectileMaterial);
+  tape.castShadow = true;
+  group.add(tape);
+
+  [-0.46, 0, 0.46].forEach(x => {
+    const stripe = new THREE.Mesh(tapeStripeGeo, tapeStripeMaterial);
+    stripe.position.set(x, 0, 0.04);
+    stripe.rotation.z = -0.5;
+    group.add(stripe);
+  });
+  return group;
+}
+
+function throwCautionTape() {
+  if (state !== "play" || !tapeUnlocked || tapeCooldown > 0) return;
+
+  const direction = player.facing || 1;
+  const x = player.x + player.w / 2 + direction * 24;
+  const y = player.y + player.h * 0.45;
+  const mesh = createTapeProjectileMesh();
+  mesh.position.set(toX(x), toY(y), 0.8);
+  scene.add(mesh);
+  tapeProjectiles.push({
+    x,
+    y,
+    vx: direction * 13,
+    vy: -4,
+    life: 110,
+    mesh
+  });
+  tapeCooldown = 20;
+}
+
+function clearTapeProjectiles() {
+  tapeProjectiles.forEach(projectile => scene.remove(projectile.mesh));
+  tapeProjectiles = [];
+}
+
+function updateTapeProjectiles(dt, stageCfg) {
+  tapeCooldown = Math.max(0, tapeCooldown - dt);
+
+  for (let i = tapeProjectiles.length - 1; i >= 0; i--) {
+    const projectile = tapeProjectiles[i];
+    projectile.x += projectile.vx * dt;
+    projectile.vy += stageCfg.gravity * 0.28 * dt;
+    projectile.y += projectile.vy * dt;
+    projectile.life -= dt;
+    projectile.mesh.position.set(toX(projectile.x), toY(projectile.y), 0.8);
+    projectile.mesh.rotation.z = Math.atan2(projectile.vy, projectile.vx);
+
+    let hit = false;
+    for (const enemy of enemies) {
+      if (!enemy.alive) continue;
+      const hitbox = {
+        x: projectile.x - 18,
+        y: projectile.y - 7,
+        w: 36,
+        h: 14
+      };
+      if (!intersects(hitbox, enemy)) continue;
+
+      enemy.alive = false;
+      enemy.mesh.visible = false;
+      score += 300;
+      updateHud();
+      sfx.stomp();
+      burst(enemy.x + enemy.w / 2, enemy.y + enemy.h / 2, 0xfacc15);
+      hit = true;
+      break;
+    }
+
+    if (
+      hit ||
+      projectile.life <= 0 ||
+      projectile.x < 0 ||
+      projectile.x > worldWidth ||
+      projectile.y > groundY + 100
+    ) {
+      scene.remove(projectile.mesh);
+      tapeProjectiles.splice(i, 1);
+      continue;
+    }
+
+    for (const platform of platforms) {
+      if (projectile.vy <= 0 || !intersects({ x: projectile.x - 15, y: projectile.y - 5, w: 30, h: 10 }, platform)) continue;
+      projectile.y = platform.y - 10;
+      projectile.vy = -4.5;
+      break;
+    }
+  }
+}
+
 const keys = Object.create(null);
 const player = {
   x: 90, y: 480, w: 42, h: 62, vx: 0, vy: 0,
@@ -2082,6 +2194,12 @@ function updateHud() {
     if (swimSec > 0) text += ` · SWIM ${swimSec}s`;
     scoreLabel.textContent = text;
   }
+  if (tapeStatusLabel) {
+    tapeStatusLabel.textContent = tapeUnlocked
+      ? "READY · X"
+      : `${Math.min(powerUpsCollected, 2)}/2`;
+  }
+  if (tapeButton) tapeButton.hidden = !tapeUnlocked;
   if (coinLabel) coinLabel.textContent = String(coinCount).padStart(2, "0");
   if (livesLabel) livesLabel.textContent = `x${Math.max(0, lives)}`;
 }
@@ -2150,6 +2268,9 @@ function reset(targetStage = selectedStartStage) {
   hairTimer = 0;
   hairStacks = 0;
   hairPowerUpCycleCount = 0;
+  powerUpsCollected = 0;
+  tapeUnlocked = false;
+  tapeCooldown = 0;
   applyPowerUpGrowth(0);
   heroRig.root.scale.setScalar(BASE_SHORT_SCALE);
 
@@ -2201,7 +2322,12 @@ function endGame(won, customReason = null) {
   hairTimer = 0;
   hairStacks = 0;
   hairPowerUpCycleCount = 0;
+  powerUpsCollected = 0;
+  tapeUnlocked = false;
+  tapeCooldown = 0;
+  clearTapeProjectiles();
   applyPowerUpGrowth(0);
+  updateHud();
   swimsuitTimer = 0;
   setSwimsuitMode(false);
   stopBgm();
@@ -2262,6 +2388,9 @@ window.addEventListener("keydown", event => {
     player.jumpReady = true;
   }
   keys[event.code] = true;
+  if ((event.code === "KeyX" || event.code === "KeyF") && !event.repeat) {
+    throwCautionTape();
+  }
   if ((event.code === "Enter" || event.code === "Space") && state !== "play") {
     startGame(selectedStartStage);
   }
@@ -2282,6 +2411,10 @@ document.querySelectorAll(".control").forEach(control => {
     event.preventDefault();
     requestLandscapeLock();
     control.setPointerCapture(event.pointerId);
+    if (key === "throw") {
+      throwCautionTape();
+      return;
+    }
     keys[key] = true;
     if (key === "jump") player.jumpReady = true;
   });
@@ -2362,6 +2495,7 @@ function update(dt) {
   });
 
   const stageCfg = STAGES[currentStageIndex];
+  updateTapeProjectiles(dt, stageCfg);
 
   if (player.invulnTimer > 0) {
     player.invulnTimer = Math.max(0, player.invulnTimer - dt);
@@ -2547,6 +2681,8 @@ function update(dt) {
     if (intersects(player, pu)) {
       pu.collected = true;
       pu.mesh.visible = false;
+      powerUpsCollected += 1;
+      tapeUnlocked = powerUpsCollected >= 2;
       hairPowerUpCycleCount += 1;
       hairTimer = 20 * 60;
 
