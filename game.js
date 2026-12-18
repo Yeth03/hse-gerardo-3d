@@ -167,6 +167,16 @@ const coinLabel = document.querySelector("#coins");
 const livesLabel = document.querySelector("#lives");
 const soundToggle = document.querySelector("#sound-toggle");
 
+async function requestLandscapeLock() {
+  try {
+    if (screen.orientation && typeof screen.orientation.lock === "function") {
+      await screen.orientation.lock("landscape");
+    }
+  } catch (_) {
+    // Binabalewala kung naka-block sa WebView o walang fullscreen/gesture
+  }
+}
+
 const renderer = new THREE.WebGLRenderer({
   canvas,
   antialias: true,
@@ -1398,26 +1408,34 @@ const powerCrateMat = new THREE.MeshStandardMaterial({ map: createCrateTexture(f
 const hitCrateMat = new THREE.MeshStandardMaterial({ map: createCrateTexture(true, false), roughness: 0.85 });
 const crateGeo = new THREE.BoxGeometry(44 * SCALE, 44 * SCALE, 44 * SCALE);
 
-const hairOrbMat = new THREE.MeshStandardMaterial({
-  color: 0x3b2318,
-  emissive: 0x4a2511,
-  roughness: 0.45
-});
-const hairRingMat = new THREE.MeshStandardMaterial({
-  color: 0xffd166,
-  emissive: 0x664400,
-  metalness: 0.6,
-  roughness: 0.25
-});
-
 function createHairPowerUpMesh() {
   const group = new THREE.Group();
-  const sphere = new THREE.Mesh(new THREE.SphereGeometry(0.58, 16, 14), hairOrbMat);
-  sphere.castShadow = true;
-  group.add(sphere);
 
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.72, 0.08, 10, 20), hairRingMat);
-  group.add(ring);
+  const boxMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    roughness: 0.35,
+    metalness: 0.1
+  });
+  const box = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.7, 0.45), boxMat);
+  box.castShadow = true;
+  group.add(box);
+
+  const crossMat = new THREE.MeshStandardMaterial({
+    color: 0xe62e2e,
+    emissive: 0x330000,
+    roughness: 0.4
+  });
+  const crossV = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.42, 0.48), crossMat);
+  const crossH = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.16, 0.48), crossMat);
+  group.add(crossV, crossH);
+
+  const handleMat = new THREE.MeshStandardMaterial({
+    color: 0x222629,
+    roughness: 0.5
+  });
+  const handle = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.04, 8, 16, Math.PI), handleMat);
+  handle.position.y = 0.34;
+  group.add(handle);
 
   return group;
 }
@@ -1945,6 +1963,7 @@ function advanceStage() {
 }
 
 function startGame(targetStage = selectedStartStage) {
+  requestLandscapeLock();
   ensureAudio();
   selectedStartStage = targetStage;
   syncStageButtons();
@@ -2011,7 +2030,10 @@ function createStageSelectUI() {
 createStageSelectUI();
 
 if (startButton) {
-  startButton.addEventListener("click", () => startGame(selectedStartStage));
+  startButton.addEventListener("click", () => {
+    requestLandscapeLock();
+    startGame(selectedStartStage);
+  });
 }
 
 window.addEventListener("keydown", event => {
@@ -2040,6 +2062,7 @@ document.querySelectorAll(".control").forEach(control => {
   const key = control.dataset.key;
   control.addEventListener("pointerdown", event => {
     event.preventDefault();
+    requestLandscapeLock();
     control.setPointerCapture(event.pointerId);
     keys[key] = true;
     if (key === "jump") player.jumpReady = true;
@@ -2534,6 +2557,115 @@ function updateHero3D(dt) {
   sunLight.position.set(worldX + 10, 32, 24);
   sunLight.target.position.set(worldX, 3, 0);
 }
+
+// =========================================================================
+// LOADING SCREEN & COMPACT HUD (LIVES, COINS, SCORE)
+// =========================================================================
+(function setupLoadingScreenAndCompactHud() {
+  const style = document.createElement("style");
+  style.textContent = `
+    #hud, .hud {
+      font-size: 11px !important;
+      padding: 4px 8px !important;
+      gap: 8px !important;
+      transform-origin: top left;
+    }
+    #score, #coins, #lives {
+      font-size: 11px !important;
+      padding: 2px 6px !important;
+      line-height: 1.2 !important;
+    }
+    #sound-toggle {
+      font-size: 10px !important;
+      padding: 3px 7px !important;
+    }
+    #custom-loading-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 99999;
+      background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+      color: #f8fafc;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-family: Arial, sans-serif;
+      transition: opacity 0.45s ease;
+    }
+    #custom-loading-screen.fade-out {
+      opacity: 0;
+      pointer-events: none;
+    }
+    .gerardo-loader-title {
+      font-size: 22px;
+      font-weight: 900;
+      color: #facc15;
+      letter-spacing: 0.08em;
+      margin-bottom: 12px;
+      text-align: center;
+    }
+    .gerardo-loader-bar-wrap {
+      width: 240px;
+      height: 10px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.15);
+      overflow: hidden;
+      margin-bottom: 8px;
+    }
+    .gerardo-loader-bar {
+      width: 0%;
+      height: 100%;
+      background: #22c55e;
+      transition: width 0.25s ease;
+    }
+    .gerardo-loader-sub {
+      font-size: 12px;
+      opacity: 0.8;
+    }
+  `;
+  document.head.appendChild(style);
+
+  const loader = document.createElement("div");
+  loader.id = "custom-loading-screen";
+  loader.innerHTML = `
+    <div class="gerardo-loader-title">HSE OFFICER GERARDO 3D</div>
+    <div class="gerardo-loader-bar-wrap">
+      <div class="gerardo-loader-bar" id="gerardo-loader-bar"></div>
+    </div>
+    <div class="gerardo-loader-sub" id="gerardo-loader-text">Naglo-load ng Safety Gear...</div>
+  `;
+  document.body.appendChild(loader);
+
+  const bar = document.getElementById("gerardo-loader-bar");
+  const text = document.getElementById("gerardo-loader-text");
+
+  let progress = 0;
+  const steps = [
+    "Naglo-load ng Safety Gear...",
+    "Inaayos ang Hazard Cones...",
+    "Handa na si Gerardo!"
+  ];
+
+  const timer = setInterval(() => {
+    progress += Math.floor(Math.random() * 28) + 18;
+    if (progress > 100) progress = 100;
+    if (bar) bar.style.width = `${progress}%`;
+
+    if (text) {
+      if (progress < 45) text.textContent = steps[0];
+      else if (progress < 85) text.textContent = steps[1];
+      else text.textContent = steps[2];
+    }
+
+    if (progress >= 100) {
+      clearInterval(timer);
+      setTimeout(() => {
+        loader.classList.add("fade-out");
+        setTimeout(() => loader.remove(), 500);
+      }, 250);
+    }
+  }, 180);
+})();
 
 loadStage(0);
 
