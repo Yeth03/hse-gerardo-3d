@@ -1,5 +1,5 @@
 // =========================================================================
-// game-update.js — HSE Officer Gerardo 3D (Level Devil Troll + Creepy Enemies + Supabase)
+// game-update.js — SUPER GERARDO LEVEL DEVIL CHAOS + HORROR + SUPABASE
 // =========================================================================
 (() => {
   const DEFAULT_PLAYER_NAME = "yeth awayan";
@@ -181,10 +181,10 @@
       toast = document.createElement("div");
       toast.id = "gerardo-troll-toast";
       toast.style.cssText =
-        "position:fixed;top:68px;left:50%;transform:translateX(-50%);z-index:25;" +
-        "color:#fff;font-weight:900;font-size:12px;padding:6px 14px;" +
-        "border-radius:999px;pointer-events:none;opacity:0;transition:opacity 0.2s ease;" +
-        "box-shadow:0 8px 24px rgba(0,0,0,0.45);";
+        "position:fixed;top:68px;left:50%;transform:translateX(-50%);z-index:40;" +
+        "color:#fff;font-weight:900;font-size:12px;padding:7px 16px;" +
+        "border-radius:999px;pointer-events:none;opacity:0;transition:opacity 0.16s ease;" +
+        "box-shadow:0 10px 28px rgba(0,0,0,0.55);letter-spacing:0.4px;";
       document.body.appendChild(toast);
     }
     toast.style.background = color;
@@ -193,11 +193,30 @@
     clearTimeout(toast._timer);
     toast._timer = setTimeout(() => {
       toast.style.opacity = "0";
-    }, 1450);
+    }, 1500);
+  }
+
+  function screenShake(intensity = 10, ms = 260) {
+    const canvas = document.getElementById("game");
+    if (!canvas) return;
+    const start = performance.now();
+    function step(now) {
+      const t = (now - start) / ms;
+      if (t >= 1) {
+        canvas.style.transform = "";
+        return;
+      }
+      const mag = intensity * (1 - t);
+      const dx = (Math.random() * 2 - 1) * mag;
+      const dy = (Math.random() * 2 - 1) * mag;
+      canvas.style.transform = `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0)`;
+      requestAnimationFrame(step);
+    }
+    requestAnimationFrame(step);
   }
 
   // =======================================================================
-  // CREEPY ENEMY & CONE UPGRADE (Three.js visual polish)
+  // HORROR ENEMY UPGRADE
   // =======================================================================
   const horrorRig = {
     upgradedMeshes: new WeakSet(),
@@ -206,11 +225,8 @@
 
   function buildHorrorParts(THREE, isCone = false) {
     const group = new THREE.Group();
-
-    const eyeMat = new THREE.MeshBasicMaterial({
-      color: isCone ? 0xff9f1c : 0xff1e38
-    });
-    const eyeGeo = new THREE.SphereGeometry(isCone ? 0.14 : 0.16, 10, 10);
+    const eyeMat = new THREE.MeshBasicMaterial({ color: isCone ? 0xff9f1c : 0xff1e38 });
+    const eyeGeo = new THREE.SphereGeometry(isCone ? 0.15 : 0.18, 10, 10);
 
     const leftEye = new THREE.Mesh(eyeGeo, eyeMat);
     const rightEye = new THREE.Mesh(eyeGeo, eyeMat);
@@ -220,13 +236,12 @@
 
     const hornMat = new THREE.MeshStandardMaterial({
       color: 0x16070c,
-      roughness: 0.4,
-      metalness: 0.3,
-      emissive: 0x450610,
-      emissiveIntensity: 0.5
+      roughness: 0.35,
+      metalness: 0.35,
+      emissive: 0x5c0615,
+      emissiveIntensity: 0.65
     });
-    const hornGeo = new THREE.ConeGeometry(0.14, 0.65, 6);
-
+    const hornGeo = new THREE.ConeGeometry(0.15, 0.72, 6);
     const leftHorn = new THREE.Mesh(hornGeo, hornMat);
     const rightHorn = new THREE.Mesh(hornGeo, hornMat);
     leftHorn.position.set(-0.34, isCone ? 0.95 : 1.05, 0.05);
@@ -236,15 +251,12 @@
     group.add(leftHorn, rightHorn);
 
     const auraMat = new THREE.MeshBasicMaterial({
-      color: 0x99001f,
+      color: 0xb91c1c,
       transparent: true,
-      opacity: 0.2,
+      opacity: 0.26,
       wireframe: true
     });
-    const aura = new THREE.Mesh(
-      new THREE.OctahedronGeometry(isCone ? 0.85 : 1.05, 0),
-      auraMat
-    );
+    const aura = new THREE.Mesh(new THREE.OctahedronGeometry(isCone ? 0.9 : 1.12, 0), auraMat);
     aura.position.set(0, isCone ? 0.45 : 0.35, 0);
     group.add(aura);
 
@@ -265,18 +277,18 @@
         mesh.traverse(child => {
           if (child.isMesh && child.material && child.material.color) {
             child.material = child.material.clone();
-            child.material.color.setHex(isCone ? 0x2b0912 : 0x1b0b1a);
+            child.material.color.setHex(isCone ? 0x2b0912 : 0x190818);
             if ("emissive" in child.material) {
-              child.material.emissive.setHex(isCone ? 0x5c0a1a : 0x3b071e);
-              child.material.emissiveIntensity = 0.45;
+              child.material.emissive.setHex(isCone ? 0x6b0b1f : 0x450624);
+              child.material.emissiveIntensity = 0.55;
             }
-            child.material.roughness = 0.35;
+            child.material.roughness = 0.3;
           }
         });
 
-        const { group, leftEye, rightEye, aura } = buildHorrorParts(threeRef, isCone);
-        mesh.add(group);
-        horrorRig.animatedEyes.push({ leftEye, rightEye, aura, isCone });
+        const parts = buildHorrorParts(threeRef, isCone);
+        mesh.add(parts.group);
+        horrorRig.animatedEyes.push({ ...parts, isCone });
       }
     };
 
@@ -285,53 +297,49 @@
   }
 
   function tickHorrorPulse(nowMs) {
-    const pulse = 0.7 + Math.sin(nowMs * 0.012) * 0.35;
+    const pulse = 0.7 + Math.sin(nowMs * 0.015) * 0.4;
     for (let i = horrorRig.animatedEyes.length - 1; i >= 0; i--) {
       const entry = horrorRig.animatedEyes[i];
       if (!entry.leftEye || !entry.leftEye.parent) {
         horrorRig.animatedEyes.splice(i, 1);
         continue;
       }
-      const s = entry.isCone ? 0.85 + pulse * 0.25 : 0.9 + pulse * 0.3;
+      const s = entry.isCone ? 0.85 + pulse * 0.3 : 0.9 + pulse * 0.35;
       entry.leftEye.scale.setScalar(s);
       entry.rightEye.scale.setScalar(s);
       if (entry.aura) {
-        entry.aura.rotation.y += 0.03;
-        entry.aura.rotation.x += 0.015;
+        entry.aura.rotation.y += 0.04;
+        entry.aura.rotation.x += 0.02;
       }
     }
   }
 
   // =======================================================================
-  // LEVEL DEVIL TROLL MECHANICS
+  // UNPREDICTABLE LEVEL DEVIL CHAOS ENGINE
   // =======================================================================
-  const troll = {
+  const chaos = {
+    hookedFrames: 0,
+    lastGameRef: null,
     stageKey: "",
     platformStates: new WeakMap(),
     coneStates: new WeakMap(),
     reverseZones: [
-      { x: 1180, w: 260, duration: 240, label: "REVERSE CONTROLS! (Kaliwa = Kanan)" },
-      { x: 2450, w: 280, duration: 270, label: "BALIW NA AUDIT: Baligtad ang controls!" }
+      { x: 920, w: 260, duration: 240, label: "REVERSE CONTROLS! (Kaliwa = Kanan)" },
+      { x: 1980, w: 280, duration: 280, label: "AUDIT CHAOS: Baligtad ang controls!" },
+      { x: 3050, w: 300, duration: 300, label: "FINAL TROLL: Huwag mag-panic!" }
     ],
     triggeredReverse: new Set(),
     reverseFrames: 0,
-    flagDodged: false,
-    savedKeys: null
+    flagDodges: 0,
+    savedKeys: null,
+    ceilingBlocks: [],
+    ceilingSpawned: new Set(),
+    fakeDropCooldown: 0
   };
 
-  function resetTrollLayer() {
-    troll.stageKey = "";
-    troll.platformStates = new WeakMap();
-    troll.coneStates = new WeakMap();
-    troll.triggeredReverse.clear();
-    troll.reverseFrames = 0;
-    troll.flagDodged = false;
-    restoreReversedKeys();
-  }
-
   function restoreReversedKeys() {
-    if (!troll.savedKeys) return;
-    const keys = troll.savedKeys;
+    if (!chaos.savedKeys) return;
+    const keys = chaos.savedKeys;
     if (keys._trollReversed) {
       const tmpL = Boolean(keys.ArrowLeft);
       keys.ArrowLeft = Boolean(keys.ArrowRight);
@@ -346,12 +354,34 @@
       keys.right = tmpTouchL;
       keys._trollReversed = false;
     }
-    troll.savedKeys = null;
+    chaos.savedKeys = null;
+  }
+
+  function clearCeilingBlocks(scene) {
+    if (scene) {
+      for (const b of chaos.ceilingBlocks) {
+        if (b.mesh) scene.remove(b.mesh);
+      }
+    }
+    chaos.ceilingBlocks = [];
+    chaos.ceilingSpawned.clear();
+  }
+
+  function resetTrollLayer() {
+    chaos.stageKey = "";
+    chaos.platformStates = new WeakMap();
+    chaos.coneStates = new WeakMap();
+    chaos.triggeredReverse.clear();
+    chaos.reverseFrames = 0;
+    chaos.flagDodges = 0;
+    chaos.fakeDropCooldown = 0;
+    clearCeilingBlocks(chaos.lastGameRef && chaos.lastGameRef.scene);
+    restoreReversedKeys();
   }
 
   function applyReverseControls(keys, active, dt) {
     if (!keys) return;
-    troll.savedKeys = keys;
+    chaos.savedKeys = keys;
 
     if (active && !keys._trollReversed) {
       const tmpL = Boolean(keys.ArrowLeft);
@@ -371,15 +401,46 @@
     }
 
     if (active) {
-      troll.reverseFrames = Math.max(0, troll.reverseFrames - dt);
-      if (troll.reverseFrames <= 0) {
+      chaos.reverseFrames = Math.max(0, chaos.reverseFrames - dt);
+      if (chaos.reverseFrames <= 0) {
         restoreReversedKeys();
         showTrollToast("Normal na ulit ang controls.", "#16a34a");
       }
     }
   }
 
+  function spawnCeilingBlock(gameRef, worldX) {
+    const THREE = gameRef.THREE || window.THREE;
+    const scene = gameRef.scene;
+    if (!THREE || !scene) return;
+
+    const geo = new THREE.BoxGeometry(1.15, 1.15, 1.15);
+    const mat = new THREE.MeshStandardMaterial({
+      color: 0xdc2626,
+      emissive: 0x7f1d1d,
+      emissiveIntensity: 0.7,
+      roughness: 0.25
+    });
+    const mesh = new THREE.Mesh(geo, mat);
+    const xPos = typeof gameRef.toX === "function" ? gameRef.toX(worldX) : worldX * 0.04;
+    const startY = typeof gameRef.toY === "function" ? gameRef.toY(-360) : 14;
+    mesh.position.set(xPos, startY, 0);
+    scene.add(mesh);
+
+    chaos.ceilingBlocks.push({
+      mesh,
+      x: worldX,
+      y: -360,
+      vy: 0,
+      active: true
+    });
+    screenShake(8, 200);
+    showTrollToast("HEADS UP! May bumabagsak na AUDIT BLOCK!", "#dc2626");
+  }
+
   function tickTrollLayer(gameRef) {
+    chaos.hookedFrames += 1;
+    chaos.lastGameRef = gameRef || chaos.lastGameRef;
     tickHorrorPulse(performance.now());
 
     if (!gameRef || gameRef.state !== "play") {
@@ -399,68 +460,71 @@
       toY,
       groundY,
       flagMesh,
+      scene,
       THREE
     } = gameRef;
 
     upgradeEnemiesToHorror(enemies, coneObstacles, THREE);
     if (!player) return;
 
-    const currentStageKey = String(currentStageIndex);
-    if (troll.stageKey !== currentStageKey) {
-      troll.stageKey = currentStageKey;
-      troll.triggeredReverse.clear();
-      troll.reverseFrames = 0;
-      troll.flagDodged = false;
+    const stageKey = String(currentStageIndex);
+    if (chaos.stageKey !== stageKey) {
+      chaos.stageKey = stageKey;
+      chaos.triggeredReverse.clear();
+      chaos.reverseFrames = 0;
+      chaos.flagDodges = 0;
+      chaos.fakeDropCooldown = 0;
+      clearCeilingBlocks(scene);
       restoreReversedKeys();
     }
 
     const pCenterX = player.x + player.w * 0.5;
     const pBottom = player.y + player.h;
 
-    // 1. CRUMBLING / FALLING PLATFORMS
+    // 1. UNPREDICTABLE CRUMBLING / VANISHING PLATFORMS
     if (Array.isArray(platforms) && typeof toX === "function" && typeof toY === "function") {
       platforms.forEach((p, idx) => {
         if (!p || !p.mesh || p.y === groundY) return;
-        if (idx % 2 === 0 && currentStageIndex < 2) return;
-
-        let st = troll.platformStates.get(p);
+        let st = chaos.platformStates.get(p);
         if (!st) {
           st = {
             state: "idle",
             timer: 0,
             origY: p.baseY ?? p.y,
-            fallOffset: 0
+            fallOffset: 0,
+            isTroll: (idx + currentStageIndex) % 2 === 1
           };
-          troll.platformStates.set(p, st);
+          chaos.platformStates.set(p, st);
         }
+        if (!st.isTroll) return;
 
         const standingOn =
           player.onGround &&
-          pCenterX >= p.x - 6 &&
-          pCenterX <= p.x + p.w + 6 &&
-          Math.abs(pBottom - p.y) <= 14;
+          pCenterX >= p.x - 8 &&
+          pCenterX <= p.x + p.w + 8 &&
+          Math.abs(pBottom - p.y) <= 16;
 
         if (st.state === "idle" && standingOn) {
           st.state = "shaking";
-          st.timer = 26;
-          showTrollToast("CRUMBLE! Huwag kang tumambay dyan!", "#f59e0b");
+          st.timer = 14; // mabilis na babagsak para Level Devil feels
+          screenShake(5, 160);
+          showTrollToast("TRAP FLOOR! Huwag tumambay!", "#f59e0b");
         } else if (st.state === "shaking") {
           st.timer -= dt;
-          const jitter = Math.sin(performance.now() * 0.08) * 0.08;
-          p.mesh.position.x = toX(p.x + p.w * 0.5) + jitter;
+          p.mesh.position.x = toX(p.x + p.w * 0.5) + Math.sin(performance.now() * 0.12) * 0.14;
           if (st.timer <= 0) {
             st.state = "falling";
-            st.timer = 75;
+            st.timer = 65;
             st.fallOffset = 0;
           }
         } else if (st.state === "falling") {
-          st.fallOffset += (6.5 + currentStageIndex * 0.9) * dt;
+          st.fallOffset += (8.5 + currentStageIndex * 1.1) * dt;
           p.y = st.origY + st.fallOffset;
           p.mesh.position.set(toX(p.x + p.w * 0.5), toY(p.y + p.h * 0.5), 0);
           st.timer -= dt;
           if (st.timer <= 0) {
             st.state = "cooldown";
-            st.timer = 130;
+            st.timer = 140;
             p.mesh.visible = false;
             p.y = 9999;
           }
@@ -477,58 +541,93 @@
       });
     }
 
-    // 2. LUNGING / BAITING HAZARD CONES
+    // 2. CEILING CRUSH BLOCKS (random ambush triggers)
+    const ambushPoints = [680, 1420, 2190, 2860, 3440];
+    for (const pt of ambushPoints) {
+      const key = `${currentStageIndex}:${pt}`;
+      if (!chaos.ceilingSpawned.has(key) && Math.abs(pCenterX - pt) < 120) {
+        chaos.ceilingSpawned.add(key);
+        spawnCeilingBlock(gameRef, pt + 120);
+      }
+    }
+
+    for (let i = chaos.ceilingBlocks.length - 1; i >= 0; i--) {
+      const b = chaos.ceilingBlocks[i];
+      b.vy += 0.55 * dt;
+      b.y += b.vy * dt;
+      b.mesh.rotation.z += 0.14 * dt;
+      if (typeof toX === "function" && typeof toY === "function") {
+        b.mesh.position.set(toX(b.x), toY(b.y), 0);
+      }
+
+      // Hit check sa player
+      const hitX = Math.abs(pCenterX - b.x) < 42;
+      const hitY = Math.abs((player.y + player.h * 0.5) - b.y) < 46;
+      if (hitX && hitY && typeof player.vy === "number") {
+        player.vy = -12;
+        screenShake(14, 300);
+        showTrollToast("BONK! Na-audit ka ng ceiling block!", "#991b1b");
+        if (scene) scene.remove(b.mesh);
+        chaos.ceilingBlocks.splice(i, 1);
+        continue;
+      }
+
+      if (b.y > (groundY || 560) + 120) {
+        if (scene) scene.remove(b.mesh);
+        chaos.ceilingBlocks.splice(i, 1);
+      }
+    }
+
+    // 3. LUNGING / BAITING CONES
     if (Array.isArray(coneObstacles) && typeof toX === "function") {
-      coneObstacles.forEach((cone, idx) => {
+      coneObstacles.forEach(cone => {
         if (!cone || !cone.mesh) return;
-        let st = troll.coneStates.get(cone);
+        let st = chaos.coneStates.get(cone);
         if (!st) {
           st = { triggered: false, lungeFrames: 0, dir: -1 };
-          troll.coneStates.set(cone, st);
+          chaos.coneStates.set(cone, st);
         }
         const dist = Math.abs(pCenterX - (cone.x + cone.w * 0.5));
-        if (!st.triggered && dist < 145 && idx % 2 === 0) {
+        if (!st.triggered && dist < 175) {
           st.triggered = true;
-          st.lungeFrames = 22;
+          st.lungeFrames = 26;
           st.dir = pCenterX < cone.x ? -1 : 1;
-          cone.mesh.rotation.z = -st.dir * 0.35;
-          showTrollToast("BAIT CONE! Umiwas ka!");
+          cone.mesh.rotation.z = -st.dir * 0.45;
+          screenShake(6, 150);
+          showTrollToast("AMBUSH CONE! Sumugod!");
         }
         if (st.lungeFrames > 0) {
-          const step = st.dir * (3.1 + currentStageIndex * 0.35) * dt;
+          const step = st.dir * (4.2 + currentStageIndex * 0.4) * dt;
           cone.x += step;
           cone.mesh.position.x = toX(cone.x + cone.w * 0.5);
           st.lungeFrames -= dt;
-          if (st.lungeFrames <= 0) {
-            cone.mesh.rotation.z = 0;
-          }
+          if (st.lungeFrames <= 0) cone.mesh.rotation.z = 0;
         }
       });
     }
 
-    // 3. REVERSE CONTROLS ZONES
+    // 4. REVERSE CONTROLS ZONES
     if (keys) {
-      for (let i = 0; i < troll.reverseZones.length; i++) {
-        const z = troll.reverseZones[i];
+      for (let i = 0; i < chaos.reverseZones.length; i++) {
+        const z = chaos.reverseZones[i];
         const key = `${currentStageIndex}:${i}`;
-        if (
-          !troll.triggeredReverse.has(key) &&
-          pCenterX >= z.x &&
-          pCenterX <= z.x + z.w
-        ) {
-          troll.triggeredReverse.add(key);
-          troll.reverseFrames = z.duration;
+        if (!chaos.triggeredReverse.has(key) && pCenterX >= z.x && pCenterX <= z.x + z.w) {
+          chaos.triggeredReverse.add(key);
+          chaos.reverseFrames = z.duration;
+          screenShake(9, 220);
           showTrollToast(z.label, "#dc2626");
         }
       }
-      applyReverseControls(keys, troll.reverseFrames > 0, dt);
+      applyReverseControls(keys, chaos.reverseFrames > 0, dt);
     }
 
-    // 4. MOVING / DODGING FLAG BAIT SA DULO
-    if (flagMesh && !troll.flagDodged && player.x > 3680) {
-      troll.flagDodged = true;
-      flagMesh.position.y += 1.6;
-      showTrollToast("NICE TRY! Tumaas ang flag!", "#9333ea");
+    // 5. FAKE / DODGING GOAL FLAG (3x mag-iiba ng pwesto bago ka makatapos)
+    if (flagMesh && chaos.flagDodges < 3 && player.x > 3560 + chaos.flagDodges * 85) {
+      chaos.flagDodges += 1;
+      flagMesh.position.x += 2.2;
+      flagMesh.position.y += chaos.flagDodges % 2 === 1 ? 1.8 : -1.2;
+      screenShake(7, 180);
+      showTrollToast(`FAKE FLAG #${chaos.flagDodges}! Hinahabol ka ng finish line!`, "#9333ea");
     }
   }
 
@@ -570,7 +669,15 @@
     showTrollToast,
     resetTrollLayer,
     restoreReversedKeys,
-    upgradeEnemiesToHorror
+    upgradeEnemiesToHorror,
+    status() {
+      return {
+        hookedFrames: chaos.hookedFrames,
+        hasGameRef: Boolean(chaos.lastGameRef),
+        reverseFrames: chaos.reverseFrames,
+        flagDodges: chaos.flagDodges
+      };
+    }
   };
 
   window.gerardoGame = Object.assign(window.gerardoGame || {}, {
