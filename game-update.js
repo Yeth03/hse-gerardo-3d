@@ -1,5 +1,5 @@
 // =========================================================================
-// game-update.js — HSE Officer Gerardo 3D (Level Devil Troll + Supabase)
+// game-update.js — HSE Officer Gerardo 3D (Level Devil Troll + Creepy Enemies + Supabase)
 // =========================================================================
 (() => {
   const DEFAULT_PLAYER_NAME = "yeth awayan";
@@ -197,6 +197,112 @@
   }
 
   // =======================================================================
+  // CREEPY ENEMY & CONE UPGRADE (Three.js visual polish)
+  // =======================================================================
+  const horrorRig = {
+    upgradedMeshes: new WeakSet(),
+    animatedEyes: []
+  };
+
+  function buildHorrorParts(THREE, isCone = false) {
+    const group = new THREE.Group();
+
+    const eyeMat = new THREE.MeshBasicMaterial({
+      color: isCone ? 0xff9f1c : 0xff1e38
+    });
+    const eyeGeo = new THREE.SphereGeometry(isCone ? 0.14 : 0.16, 10, 10);
+
+    const leftEye = new THREE.Mesh(eyeGeo, eyeMat);
+    const rightEye = new THREE.Mesh(eyeGeo, eyeMat);
+    leftEye.position.set(-0.22, isCone ? 0.25 : 0.35, 0.72);
+    rightEye.position.set(0.22, isCone ? 0.25 : 0.35, 0.72);
+    group.add(leftEye, rightEye);
+
+    const hornMat = new THREE.MeshStandardMaterial({
+      color: 0x16070c,
+      roughness: 0.4,
+      metalness: 0.3,
+      emissive: 0x450610,
+      emissiveIntensity: 0.5
+    });
+    const hornGeo = new THREE.ConeGeometry(0.14, 0.65, 6);
+
+    const leftHorn = new THREE.Mesh(hornGeo, hornMat);
+    const rightHorn = new THREE.Mesh(hornGeo, hornMat);
+    leftHorn.position.set(-0.34, isCone ? 0.95 : 1.05, 0.05);
+    rightHorn.position.set(0.34, isCone ? 0.95 : 1.05, 0.05);
+    leftHorn.rotation.z = 0.28;
+    rightHorn.rotation.z = -0.28;
+    group.add(leftHorn, rightHorn);
+
+    const auraMat = new THREE.MeshBasicMaterial({
+      color: 0x99001f,
+      transparent: true,
+      opacity: 0.2,
+      wireframe: true
+    });
+    const aura = new THREE.Mesh(
+      new THREE.OctahedronGeometry(isCone ? 0.85 : 1.05, 0),
+      auraMat
+    );
+    aura.position.set(0, isCone ? 0.45 : 0.35, 0);
+    group.add(aura);
+
+    return { group, leftEye, rightEye, aura };
+  }
+
+  function upgradeEnemiesToHorror(enemies, coneObstacles, THREE) {
+    const threeRef = THREE || window.THREE;
+    if (!threeRef) return;
+
+    const applyToList = (list, isCone) => {
+      if (!Array.isArray(list)) return;
+      for (const item of list) {
+        const mesh = item && item.mesh;
+        if (!mesh || horrorRig.upgradedMeshes.has(mesh)) continue;
+        horrorRig.upgradedMeshes.add(mesh);
+
+        mesh.traverse(child => {
+          if (child.isMesh && child.material && child.material.color) {
+            child.material = child.material.clone();
+            child.material.color.setHex(isCone ? 0x2b0912 : 0x1b0b1a);
+            if ("emissive" in child.material) {
+              child.material.emissive.setHex(isCone ? 0x5c0a1a : 0x3b071e);
+              child.material.emissiveIntensity = 0.45;
+            }
+            child.material.roughness = 0.35;
+          }
+        });
+
+        const { group, leftEye, rightEye, aura } = buildHorrorParts(threeRef, isCone);
+        mesh.add(group);
+        horrorRig.animatedEyes.push({ leftEye, rightEye, aura, isCone });
+      }
+    };
+
+    applyToList(enemies, false);
+    applyToList(coneObstacles, true);
+  }
+
+  function tickHorrorPulse(nowMs) {
+    const pulse = 0.7 + Math.sin(nowMs * 0.012) * 0.35;
+    for (let i = horrorRig.animatedEyes.length - 1; i >= 0; i--) {
+      const entry = horrorRig.animatedEyes[i];
+      if (!entry.leftEye || !entry.leftEye.parent) {
+        horrorRig.animatedEyes.splice(i, 1);
+        continue;
+      }
+      const s = entry.isCone ? 0.85 + pulse * 0.25 : 0.9 + pulse * 0.3;
+      entry.leftEye.scale.setScalar(s);
+      entry.rightEye.scale.setScalar(s);
+      if (entry.aura) {
+        entry.aura.rotation.y += 0.03;
+        entry.aura.rotation.x += 0.015;
+      }
+    }
+  }
+
+  // =======================================================================
   // LEVEL DEVIL TROLL MECHANICS
   // =======================================================================
   const troll = {
@@ -274,12 +380,29 @@
   }
 
   function tickTrollLayer(gameRef) {
+    tickHorrorPulse(performance.now());
+
     if (!gameRef || gameRef.state !== "play") {
       restoreReversedKeys();
       return;
     }
 
-    const { currentStageIndex = 0, player, platforms, coneObstacles, keys, dt = 1, toX, toY, groundY, flagMesh } = gameRef;
+    const {
+      currentStageIndex = 0,
+      player,
+      platforms,
+      enemies,
+      coneObstacles,
+      keys,
+      dt = 1,
+      toX,
+      toY,
+      groundY,
+      flagMesh,
+      THREE
+    } = gameRef;
+
+    upgradeEnemiesToHorror(enemies, coneObstacles, THREE);
     if (!player) return;
 
     const currentStageKey = String(currentStageIndex);
@@ -294,17 +417,16 @@
     const pCenterX = player.x + player.w * 0.5;
     const pBottom = player.y + player.h;
 
-    // 1. CRUMBLING / FALLING PLATFORMS (Level Devil style)
+    // 1. CRUMBLING / FALLING PLATFORMS
     if (Array.isArray(platforms) && typeof toX === "function" && typeof toY === "function") {
       platforms.forEach((p, idx) => {
         if (!p || !p.mesh || p.y === groundY) return;
-        // Huwag galawin ang bawat 2nd platform para may safe route pa rin
         if (idx % 2 === 0 && currentStageIndex < 2) return;
 
         let st = troll.platformStates.get(p);
         if (!st) {
           st = {
-            state: "idle", // idle | shaking | falling | cooldown
+            state: "idle",
             timer: 0,
             origY: p.baseY ?? p.y,
             fallOffset: 0
@@ -320,7 +442,7 @@
 
         if (st.state === "idle" && standingOn) {
           st.state = "shaking";
-          st.timer = 26; // ~0.43s warning bago bumagsak
+          st.timer = 26;
           showTrollToast("CRUMBLE! Huwag kang tumambay dyan!", "#f59e0b");
         } else if (st.state === "shaking") {
           st.timer -= dt;
@@ -340,7 +462,7 @@
             st.state = "cooldown";
             st.timer = 130;
             p.mesh.visible = false;
-            p.y = 9999; // tanggal muna sa collision
+            p.y = 9999;
           }
         } else if (st.state === "cooldown") {
           st.timer -= dt;
@@ -361,7 +483,7 @@
         if (!cone || !cone.mesh) return;
         let st = troll.coneStates.get(cone);
         if (!st) {
-          st = { baseX: cone.x, triggered: false, lungeFrames: 0, dir: -1 };
+          st = { triggered: false, lungeFrames: 0, dir: -1 };
           troll.coneStates.set(cone, st);
         }
         const dist = Math.abs(pCenterX - (cone.x + cone.w * 0.5));
@@ -447,7 +569,8 @@
     tickTrollLayer,
     showTrollToast,
     resetTrollLayer,
-    restoreReversedKeys
+    restoreReversedKeys,
+    upgradeEnemiesToHorror
   };
 
   window.gerardoGame = Object.assign(window.gerardoGame || {}, {
