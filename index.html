@@ -91,9 +91,10 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      padding: 20px;
+      padding: 12px;
       z-index: 30;
       backdrop-filter: blur(4px);
+      overflow-y: auto;
     }
 
     #overlay.hidden {
@@ -103,12 +104,14 @@
     .card {
       width: 100%;
       max-width: 440px;
+      max-height: calc(100vh - 24px);
       background: #131b31;
       border: 2px solid rgba(255, 255, 255, 0.16);
       border-radius: 18px;
       padding: 24px;
       text-align: center;
       box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
+      overflow-y: auto;
     }
 
     #title {
@@ -130,10 +133,14 @@
       grid-template-columns: repeat(3, 1fr);
       gap: 8px;
       margin-bottom: 12px;
+      max-height: min(30vh, 220px);
+      overflow-y: auto;
+      overscroll-behavior: contain;
     }
 
     .stage-btn {
       cursor: pointer;
+      min-height: 34px;
       background: rgba(30, 41, 59, 0.9);
       color: #e2e8f0;
       border: 1px solid rgba(255, 255, 255, 0.18);
@@ -231,6 +238,12 @@
       font-size: 13px;
     }
 
+    @supports (height: 100dvh) {
+      .card {
+        max-height: calc(100dvh - 24px);
+      }
+    }
+
     @media (hover: hover) and (pointer: fine) {
       #mobile-controls {
         display: none;
@@ -243,7 +256,7 @@
 
   <div id="hud">
     <div class="hud-group">
-      <div>SCORE &nbsp;<span id="score">STG 1/6 · 000000</span></div>
+      <div>SCORE &nbsp;<span id="score">STG 1/11 · 000000</span></div>
       <div>COINS &nbsp;<span id="coins">00</span></div>
       <div>LIVES &nbsp;<span id="lives">x3</span></div>
     </div>
@@ -262,6 +275,11 @@
         <button class="stage-btn" data-stage="3" type="button">4 · Lava</button>
         <button class="stage-btn" data-stage="4" type="button">5 · Cosmic</button>
         <button class="stage-btn" data-stage="5" type="button">6 · Fortress</button>
+        <button class="stage-btn" data-stage="6" type="button">7 · Jungle</button>
+        <button class="stage-btn" data-stage="7" type="button">8 · Frozen</button>
+        <button class="stage-btn" data-stage="8" type="button">9 · Abyss</button>
+        <button class="stage-btn" data-stage="9" type="button">10 · Sky</button>
+        <button class="stage-btn" data-stage="10" type="button">11 · Dragon</button>
       </div>
 
       <div id="gerardo-player-row">

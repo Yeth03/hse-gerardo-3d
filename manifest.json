@@ -1,7 +1,7 @@
 {
   "name": "HSE Officer Gerardo 3D",
   "short_name": "Gerardo 3D",
-  "description": "6-stage 3D safety platformer featuring HSE Officer Gerardo.",
+  "description": "11-stage 3D adventure safety platformer featuring HSE Officer Gerardo.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

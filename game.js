@@ -930,8 +930,134 @@ function setSwimsuitMode(active) {
 }
 
 // =========================================================================
-// 6 STAGES / DIMENSIONS (5 MAIN + 1 BONUS STAGE 6)
+// 11 STAGES / DIMENSIONS
 // =========================================================================
+function createAdventureStage(config, stageIndex) {
+  const platforms = [
+    { x: 0, y: groundY, w: 360, h: 100 },
+    ...config.layout.map(([x, y], index) => ({
+      x,
+      y,
+      w: config.platformWidth,
+      h: 26,
+      ...(config.moving.includes(index)
+        ? {
+            moveX: 72 + stageIndex * 8,
+            speed: 0.032 + stageIndex * 0.002,
+            phase: index * 0.7
+          }
+        : {})
+    })),
+    { x: 3740, y: groundY, w: 400, h: 100 }
+  ];
+  const ledges = platforms.slice(1, -1);
+
+  return {
+    name: `STAGE ${stageIndex + 1} · ${config.name.toUpperCase()}`,
+    shortLabel: `${stageIndex + 1} · ${config.label}`,
+    theme: config.theme,
+    sky: config.sky,
+    fog: config.fog,
+    fogDensity: config.fogDensity,
+    hemiTop: config.hemiTop,
+    hemiBottom: config.hemiBottom,
+    sunColor: config.sunColor,
+    sunIntensity: config.sunIntensity,
+    baseColor: config.baseColor,
+    topColor: config.topColor,
+    topEmissive: config.topEmissive,
+    gravity: config.gravity,
+    enemySpeedMult: config.enemySpeedMult,
+    flagColor: config.flagColor,
+    platforms,
+    cones: [
+      { x: 270, surfaceY: groundY },
+      ...[1, 4, 7, 10].map(index => ({
+        x: ledges[index].x + ledges[index].w * 0.65,
+        surfaceY: ledges[index].y
+      }))
+    ],
+    crates: [2, 6, 9].map((index, itemIndex) => ({
+      x: ledges[index].x + 28,
+      y: ledges[index].y - 100,
+      ...(itemIndex !== 1 ? { powerUp: "hair" } : {})
+    })),
+    coins: ledges.flatMap(platform => [
+      [platform.x + 42, platform.y - 62],
+      [platform.x + 112, platform.y - 78]
+    ]),
+    enemies: [3, 7, 10].map(index => ({
+      x: ledges[index].x + 35,
+      min: ledges[index].x + 12,
+      max: ledges[index].x + ledges[index].w - 48,
+      surfaceY: ledges[index].y
+    }))
+  };
+}
+
+const ADVENTURE_STAGE_CONFIGS = [
+  {
+    name: "Jungle Temple",
+    label: "Jungle",
+    theme: "jungle",
+    sky: 0x7cc8a2, fog: 0x94c9a8, fogDensity: 0.004,
+    hemiTop: 0xd7f7ce, hemiBottom: 0x31543d,
+    sunColor: 0xffe6a3, sunIntensity: 2.4,
+    baseColor: 0x59432b, topColor: 0x4c9a42, topEmissive: 0x102b08,
+    flagColor: 0xfacc15, gravity: 0.68, enemySpeedMult: 2.05,
+    platformWidth: 190, moving: [4, 9],
+    layout: [[420, 520], [700, 465], [980, 410], [1260, 485], [1540, 385], [1820, 440], [2100, 350], [2380, 455], [2660, 390], [2940, 330], [3220, 420], [3500, 490]]
+  },
+  {
+    name: "Frozen Peak",
+    label: "Frozen",
+    theme: "frozen",
+    sky: 0x9bdcf5, fog: 0xc3e8f4, fogDensity: 0.0042,
+    hemiTop: 0xf0fbff, hemiBottom: 0x527b9b,
+    sunColor: 0xd7f3ff, sunIntensity: 2.3,
+    baseColor: 0x42617a, topColor: 0xc5efff, topEmissive: 0x173b58,
+    flagColor: 0x38bdf8, gravity: 0.64, enemySpeedMult: 2.2,
+    platformWidth: 175, moving: [2, 5, 8, 10],
+    layout: [[420, 525], [700, 445], [980, 365], [1260, 480], [1540, 370], [1820, 300], [2100, 435], [2380, 340], [2660, 265], [2940, 395], [3220, 315], [3500, 455]]
+  },
+  {
+    name: "Underwater Abyss",
+    label: "Abyss",
+    theme: "underwater",
+    sky: 0x075985, fog: 0x0e7490, fogDensity: 0.005,
+    hemiTop: 0x99f6e4, hemiBottom: 0x082f49,
+    sunColor: 0x67e8f9, sunIntensity: 2.0,
+    baseColor: 0x164e63, topColor: 0x2dd4bf, topEmissive: 0x064e3b,
+    flagColor: 0xf0abfc, gravity: 0.59, enemySpeedMult: 2.35,
+    platformWidth: 165, moving: [1, 4, 7, 10],
+    layout: [[420, 530], [700, 455], [980, 370], [1260, 475], [1540, 350], [1820, 275], [2100, 410], [2380, 325], [2660, 245], [2940, 385], [3220, 300], [3500, 460]]
+  },
+  {
+    name: "Sky Islands",
+    label: "Sky",
+    theme: "sky",
+    sky: 0x4169c1, fog: 0x8db8e8, fogDensity: 0.0032,
+    hemiTop: 0xe7f5ff, hemiBottom: 0x52629b,
+    sunColor: 0xffe4a3, sunIntensity: 2.5,
+    baseColor: 0x584b78, topColor: 0xf0c66b, topEmissive: 0x35205b,
+    flagColor: 0x34d399, gravity: 0.72, enemySpeedMult: 2.55,
+    platformWidth: 150, moving: [1, 3, 5, 7, 9, 10],
+    layout: [[420, 535], [700, 430], [980, 340], [1260, 465], [1540, 365], [1820, 405], [2100, 290], [2380, 445], [2660, 345], [2940, 285], [3220, 390], [3500, 490]]
+  },
+  {
+    name: "Dragon's Lair",
+    label: "Dragon",
+    theme: "dragon",
+    sky: 0x260b18, fog: 0x4a1724, fogDensity: 0.0045,
+    hemiTop: 0xffb36b, hemiBottom: 0x190a12,
+    sunColor: 0xff5a36, sunIntensity: 2.8,
+    baseColor: 0x3f1d24, topColor: 0xdc542e, topEmissive: 0x5c1208,
+    flagColor: 0xffd166, gravity: 0.78, enemySpeedMult: 3.0,
+    platformWidth: 105, moving: [],
+    layout: [[420, 530], [700, 455], [980, 380], [1260, 460], [1540, 360], [2200, 450], [2480, 370], [2760, 290], [3040, 405], [3320, 320], [3500, 235], [3620, 480]]
+  }
+];
+
 const STAGES = [
   {
     name: "STAGE 1 · GREEN HILLS",
@@ -1248,7 +1374,8 @@ const STAGES = [
       { x: 2420, min: 2360, max: 2545, surfaceY: 470 },
       { x: 3070, min: 3000, max: 3185, surfaceY: 310 }
     ]
-  }
+  },
+  ...ADVENTURE_STAGE_CONFIGS.map((config, index) => createAdventureStage(config, index + 6))
 ];
 
 const MAX_LIVES = 3;
@@ -1626,6 +1753,93 @@ function buildDimensionScenery(theme) {
       band.position.set(i * 11, 2.5 + (i % 3) * 1.5, -16 - (i % 2) * 4);
       dynamicLevelGroup.add(band);
     }
+  } else if (theme === "jungle") {
+    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x583b25, roughness: 0.95 });
+    const leafMat = new THREE.MeshStandardMaterial({ color: 0x287a3b, roughness: 0.9 });
+    const ruinMat = new THREE.MeshStandardMaterial({ color: 0xc5a66b, roughness: 0.9 });
+    for (let i = 0; i < 20; i++) {
+      const x = i * 11;
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 1, 10 + (i % 3) * 2, 7), trunkMat);
+      trunk.position.set(x, 2, -17 - (i % 3) * 3);
+      dynamicLevelGroup.add(trunk);
+      const crown = new THREE.Mesh(new THREE.IcosahedronGeometry(3.4, 1), leafMat);
+      crown.position.set(x, 8, -17 - (i % 3) * 3);
+      dynamicLevelGroup.add(crown);
+      if (i % 4 === 0) {
+        const ruin = new THREE.Mesh(new THREE.BoxGeometry(2.4, 8, 2.5), ruinMat);
+        ruin.position.set(x + 4, 1, -12);
+        dynamicLevelGroup.add(ruin);
+      }
+    }
+  } else if (theme === "frozen") {
+    const iceMat = new THREE.MeshStandardMaterial({ color: 0xb9edff, roughness: 0.28, metalness: 0.25 });
+    const snowMat = new THREE.MeshStandardMaterial({ color: 0xf0fbff, roughness: 0.9 });
+    for (let i = 0; i < 22; i++) {
+      const x = i * 10;
+      const spike = new THREE.Mesh(new THREE.ConeGeometry(2.1 + (i % 3), 7 + (i % 4) * 2, 6), iceMat);
+      spike.position.set(x, 1, -16 - (i % 3) * 4);
+      dynamicLevelGroup.add(spike);
+      if (i % 2 === 0) {
+        const mound = new THREE.Mesh(new THREE.SphereGeometry(3.3, 10, 8), snowMat);
+        mound.scale.y = 0.55;
+        mound.position.set(x + 4, -1.5, -20);
+        dynamicLevelGroup.add(mound);
+      }
+    }
+  } else if (theme === "underwater") {
+    const coralMat = new THREE.MeshStandardMaterial({ color: 0xfb7185, roughness: 0.6 });
+    const bubbleMat = new THREE.MeshBasicMaterial({ color: 0xa5f3fc, transparent: true, opacity: 0.5 });
+    for (let i = 0; i < 22; i++) {
+      const x = i * 10;
+      const coral = new THREE.Mesh(new THREE.ConeGeometry(1.7 + (i % 3) * 0.6, 6 + (i % 4), 6), coralMat);
+      coral.position.set(x, -0.5, -15 - (i % 3) * 4);
+      dynamicLevelGroup.add(coral);
+      for (let b = 0; b < 3; b++) {
+        const bubble = new THREE.Mesh(new THREE.SphereGeometry(0.4 + b * 0.12, 8, 8), bubbleMat);
+        bubble.position.set(x + b * 1.2, 3 + b * 2.3, -13 - (i % 2) * 3);
+        dynamicLevelGroup.add(bubble);
+      }
+    }
+  } else if (theme === "sky") {
+    const cloudMat = new THREE.MeshStandardMaterial({ color: 0xf8fbff, roughness: 0.95 });
+    const islandMat = new THREE.MeshStandardMaterial({ color: 0x7567a8, roughness: 0.85 });
+    for (let i = 0; i < 18; i++) {
+      const x = i * 13;
+      const cloud = new THREE.Group();
+      [-1.6, 0, 1.6].forEach((offset, puffIndex) => {
+        const puff = new THREE.Mesh(
+          new THREE.SphereGeometry(puffIndex === 1 ? 2.3 : 1.7, 10, 8),
+          cloudMat
+        );
+        puff.position.x = offset;
+        cloud.add(puff);
+      });
+      cloud.position.set(x, 14 + (i % 4) * 2, -17 - (i % 3) * 3);
+      dynamicLevelGroup.add(cloud);
+      const island = new THREE.Mesh(new THREE.ConeGeometry(3.5, 8, 7), islandMat);
+      island.position.set(x + 5, 1, -15);
+      island.rotation.x = Math.PI;
+      dynamicLevelGroup.add(island);
+    }
+  } else if (theme === "dragon") {
+    const rockMat = new THREE.MeshStandardMaterial({ color: 0x321720, roughness: 0.95 });
+    const crystalMat = new THREE.MeshStandardMaterial({
+      color: 0xff5a36,
+      emissive: 0xb91c1c,
+      emissiveIntensity: 0.8,
+      roughness: 0.3
+    });
+    for (let i = 0; i < 24; i++) {
+      const x = i * 9;
+      const spire = new THREE.Mesh(new THREE.ConeGeometry(2.5, 12 + (i % 4) * 3, 6), rockMat);
+      spire.position.set(x, 2, -16 - (i % 3) * 4);
+      dynamicLevelGroup.add(spire);
+      if (i % 2 === 0) {
+        const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(1.1 + (i % 3) * 0.3), crystalMat);
+        crystal.position.set(x + 4, 4 + (i % 4), -12);
+        dynamicLevelGroup.add(crystal);
+      }
+    }
   }
 }
 
@@ -1654,7 +1868,7 @@ function loadStage(stageIndex) {
   grassMat.emissive.setHex(cfg.topEmissive);
   flagMat.color.setHex(cfg.flagColor);
 
-  starField.visible = cfg.theme === "cyber" || cfg.theme === "cosmic";
+  starField.visible = cfg.theme === "cyber" || cfg.theme === "cosmic" || cfg.theme === "sky";
 
   clearDynamicLevel();
   buildDimensionScenery(cfg.theme);
@@ -1997,7 +2211,7 @@ function endGame(won, customReason = null) {
   if (message) {
     const stageName = STAGES[currentStageIndex].name;
     message.textContent = won
-      ? `Nalampasan ni HSE Officer Gerardo ang lahat ng 6 Levels! Final Score: ${String(finalScore).padStart(6, "0")}`
+      ? `Nalampasan ni HSE Officer Gerardo ang lahat ng ${STAGES.length} Levels! Final Score: ${String(finalScore).padStart(6, "0")}`
       : `${customReason ? customReason + " · " : ""}${stageName} · Score: ${String(finalScore).padStart(6, "0")} · MAG AUDIT KANA LANG!`;
   }
   if (startButton) startButton.textContent = won ? "LARO ULIT HANGGANG HINDI PANOT" : "PLAY AGAIN TANGA KA KASI";
